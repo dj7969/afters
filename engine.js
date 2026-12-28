@@ -27,7 +27,8 @@ for (const kind in DATA) POOL[kind] = DATA[kind].split(';').map(r => r.trim()).f
   const names = [o.name, ...(f[tr?5:3]||'').split(',').filter(Boolean)];
   if (/\(/.test(o.name)) names.push(o.name.replace(/\s*\([^)]*\)\s*/g,' ').trim());
   const ks = new Set(names.flatMap(n => keysFor(kind, n)));
-  if (tr) for (const n of names) { const a = words(o.by).replace(/ /g,''), k = words(n).replace(/ /g,''); o.full = (o.full||[]).concat(k+a, k+'by'+a, a+k); }
+  // "title artist", "title by artist" and "artist title" all work, with the full credit or any one name from it
+  if (tr) for (const n of names) for (const w of new Set([o.by, ...o.by.split(/, | & | vs /)])) { const a = words(w).replace(/ /g,''), k = words(n).replace(/ /g,''); if (a) o.full = (o.full||[]).concat(k+a, k+'by'+a, a+k); }
   o.keys = [...ks];
   return o;
 }).filter(o => o.tier < 7);
