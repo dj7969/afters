@@ -1,1 +1,1 @@
-// Tracks added from player reports. The GitHub robot writes one line per track; same format as DATA.tracks.
+// Answers added from player reports. The GitHub robot writes one line per answer; same format as data.js.

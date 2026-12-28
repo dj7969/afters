@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id), card = $('card'), READ = 3000, TIME
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem('dh.'+k)) ?? d; } catch(e) { return d; } };
 const save = (k,v) => { try { localStorage.setItem('dh.'+k,JSON.stringify(v)); } catch(e) {} };
-for (const t of load('learned',[])) learn(t); // tracks this player taught the game earlier
+for (const t of load('learned2',[])) learn(t); // answers this player taught the game earlier
 let hist = load('hist',{}), g = load('cur',null), raf = 0, shown = 0;
 const fmt = n => n.toLocaleString('en-US'), pts = r => r.reduce((s,x) => s+(x.t?TIERS[x.t].p:0),0);
 const fg = t => t===4||t>=5||!t ? '#fff' : '#2a0f1c', col = t => t ? TIERS[t].c : '#2a0f1c';
@@ -23,13 +23,13 @@ function home(){
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
   show(`<h1>Krillionhouse</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div>
-  ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Rarity is an editor's estimate of how well known each answer is, not a live count of players. Tracks we don't know are looked up in Apple's music catalogue, and score as Rare if they check out. The game remembers them for next time.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
+  ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer, MusicBrainz and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
   $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0);
 }
-function start(day){ g = {day, set: day?daily(day):randomSet(), i:0, res:[]}; open(); }
+function start(day){ warm(); g = {day, set: day?daily(day):randomSet(), i:0, res:[]}; open(); }
 function open(){ g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
-function resume(){ g.next ? reveal() : ask(); }
+function resume(){ warm(); g.next ? reveal() : ask(); }
 function ask(){
   const q = BYID[g.set[g.i]]; Beat.run(true); goto(pts(g.res)*10);
   show(`<div class="top">${dots()}<span id="secs" class="read">3</span></div><h2>${esc(q.text)}</h2>${q.hint?`<p class="small">${esc(q.hint)}</p>`:''}
@@ -44,16 +44,18 @@ function ask(){
     if (!left) { const v = $('ans').value.trim(), r = v && el<TIME+1500 ? judge(q,v) : {}; return finish(r.ok, v, true); }
     raf = requestAnimationFrame(loop); };
   loop();
-  $('f').onsubmit = async e => { e.preventDefault(); if (!begun || busy) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) return finish(r.ok,v);
-    if (q.kind==='tracks' && !r.misfit && !r.shelf) { // not ours: ask the music catalogue, with the clock stopped
-      busy = true; cancelAnimationFrame(raf); $('send').disabled = $('pass').disabled = true; $('ans').readOnly = true; $('msg').textContent = 'Checking the wider music catalogue…';
-      const at = Date.now(), form = $('f'), l = await lookup(q,v); if (!form.isConnected) return;
-      g.t0 += Date.now()-at; save('cur',g); busy = false; $('send').disabled = $('pass').disabled = false; $('ans').readOnly = false; note(v);
-      if (l.ok) { const t = {...l.ok, tier:UNLISTED}; if (learn(t)) save('learned',[...load('learned',[]),t].slice(-300)); }
-      if (l.ok) return finish({tier:UNLISTED, name:l.ok.name, by:l.ok.by},v);
-      r.vague = l.artist; loop();
-    } else if (!r.misfit && !r.shelf) note(v);
-    $('msg').textContent = r.vague ? `Lots of tracks are called "${v}". Add the artist's name.` : r.misfit ? `${label(r.misfit)}${r.misfit.years?` (${r.misfit.years[0]})`:''} is a good shout, but it doesn't fit this prompt. Try another.` : r.shelf ? `We know ${r.shelf.name} as ${NOUN[r.shelf.kind]}. This one wants ${NOUN[q.kind]}.` : `"${v}" isn't in our crates. Check the spelling or try another.`;
+  // Runs a lookup with the clock stopped. Null if the player left meanwhile.
+  const pause = async (text,job) => { busy = true; cancelAnimationFrame(raf); $('send').disabled = $('pass').disabled = true; $('ans').readOnly = true; $('msg').textContent = text;
+    const at = Date.now(), form = $('f'), out = await job(); if (!form.isConnected) return null;
+    g.t0 += Date.now()-at; save('cur',g); busy = false; $('send').disabled = $('pass').disabled = false; $('ans').readOnly = false; loop(); return out; };
+  $('f').onsubmit = async e => { e.preventDefault(); if (!begun || busy) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) { const m = await pause('Measuring how deep that is…', () => measure(r.ok)); return m && finish({...r.ok, ...m, tier:levelOf(m.depth)},v); }
+    let l = {}, unknown = !r.misfit && !r.shelf;
+    if (unknown) {
+      l = await pause('Checking the music databases…', () => analyse(q,v)); if (!l) return; note(v);
+      if (l.ok) { const t = {...l.ok, tier:levelOf(l.ok.depth)}; if (learn(t)) save('learned2',[...load('learned2',[]),t].slice(-400)); return finish(t,v); }
+    }
+    $('msg').textContent = r.misfit ? `${label(r.misfit)}${r.misfit.years?` (${r.misfit.years[0]})`:''} is a good shout, but it doesn't fit this prompt. Try another.` : r.shelf ? `We know ${r.shelf.name} as ${NOUN[r.shelf.kind]}. This one wants ${NOUN[q.kind]}.`
+      : l.why==='vague' ? `Lots of tracks are called "${v}". Add the artist's name.` : l.why==='fit' ? `We found ${l.name}${l.year?` (${l.year})`:''}, but it doesn't fit this prompt. Try another.` : l.why==='genre' ? `We found ${l.name}, but not as dance music. Try another.` : l.why==='facts' ? `We found ${l.name}, but couldn't confirm they fit. Try another.` : l.down ? `"${v}" isn't in our crates, and the music databases didn't answer. Try another.` : `We couldn't find "${v}" anywhere. Check the spelling or try another.`;
     $('ans').value = ''; $('ans').focus({preventScroll:true}); $('f').classList.remove('shake'); void $('f').offsetWidth; $('f').classList.add('shake'); };
   $('pass').onclick = () => finish(null,'');
 }
@@ -61,14 +63,14 @@ function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m =>
 const REPO = 'https://github.com/cmack7969/krillionhouse';
 const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Krillionhouse answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
-  g.res.push(o ? {t:o.tier,a:label(o)} : {t:0,a:typed,late:!!late}); g.next = true;
+  g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||''} : {t:0,a:typed,late:!!late}); g.next = true;
   if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res,miss:g.miss}; save('hist',hist); } }
   save('cur',g); Beat.hit(o?o.tier:0); reveal(); }
 function reveal(){
   const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); goto(pts(g.res)*10);
   const deep = answers(q).filter(o => o.tier>=5 && label(o)!==r.a), pick = deep[(g.i*7+g.t0)%deep.length];
   show(`<div class="top">${dots()}<b>${fmt(pts(g.res))} pts</b></div><div class="tier" style="--c:${col(r.t)};--fg:${fg(r.t)}"><div class="big">${T?T.n:r.late?"Time's up":'Passed'}</div><p>${T?`+${T.p} points, ${fmt(T.p*10)} more watts`:'No points, the fader stays put'}</p></div>
-  ${T?`<p><b>${esc(r.a)}</b><br>${T.d}</p>`:''}${pick&&r.t<6?`<p class="small">Would have gone further: ${esc(label(pick))}</p>`:''}
+  ${T?`<p><b>${esc(r.a)}</b><br>${T.d}</p>${r.d==null?'':`<div class="meter"><div class="lv">${LEVEL_AT.map((x,i) => `<i style="--c:${TIERS[i+1].c};flex:${(LEVEL_AT[i+1]||100)-x}"></i>`).join('')}<s style="left:${r.d}%"></s></div><p class="small">Depth ${r.d} of 100${r.f?`. ${esc(r.f)}`:''}</p></div>`}`:''}${pick&&r.t<6?`<p class="small">Would have gone further: ${esc(label(pick))}</p>`:''}
   <div class="row"><button class="btn" id="nx">${g.over?'See your result':'Next prompt'}</button></div>`);
   $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; $('nx').focus({preventScroll:true});
 }

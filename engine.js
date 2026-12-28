@@ -156,11 +156,13 @@ OLD: [
   P('me','tracks','Name a house track with "me", "my" or "I" in the title',word(/ (me|my|i|im|ill|ive) /),'"I\'ll", "I\'m" and "I\'ve" count')]};
 const ALL = Object.values(DECKS).flat(), BYID = Object.fromEntries(ALL.map(q => [q.id,q]));
 function answers(q){ return q.cache || (q.cache = POOL[q.kind].filter(q.f).sort((a,b) => a.tier-b.tier)); }
-// Add a verified track while playing. Returns its row, or '' if we already had it.
+// Add a verified answer while playing. Returns its row (same format as data.js), or '' if we already had it.
 function learn(t){
-  const c = v => String(v).replace(/[|;]/g,' ').trim(), row = `${c(t.name)}|${c(t.by)}|${+t.year}|${+t.tier}`, o = entry('tracks',row);
-  if (!o.keys.length || !o.years[0] || !(o.tier>=1 && o.tier<=6) || POOL.tracks.some(p => p.by===o.by && p.name===o.name)) return '';
-  POOL.tracks.push(o); for (const q of ALL) if (q.kind==='tracks') q.cache = null; return row;
+  const c = v => String(v==null?'':v).replace(/[|;]/g,' ').trim(), tr = t.kind==='tracks', tier = +t.tier;
+  if (!POOL[t.kind] || !(tier>=1 && tier<=6) || !c(t.name)) return '';
+  const row = tr ? `${c(t.name)}|${c(t.by)}|${+t.year}|${tier}` : `${c(t.name)}|${tier}|${(t.tags||[]).map(c).join(' ')}`, o = entry(t.kind,row);
+  if (!o.keys.length || (tr && !o.years[0]) || POOL[t.kind].some(p => p.name===o.name && p.by===o.by)) return '';
+  POOL[t.kind].push(o); for (const q of ALL) if (q.kind===t.kind) q.cache = null; return row;
 }
 const EPOCH = Date.UTC(2026,11,28);
 const dayNo = (d = new Date()) => Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-EPOCH)/864e5)+1;

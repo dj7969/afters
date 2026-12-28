@@ -76,3 +76,7 @@ form .btn{flex:0 0 auto;min-height:56px}
 #hm{flex:0 1 120px}
 .miss{background:#f7dcb8;border-radius:10px;padding:14px 16px;margin-top:16px;overflow-wrap:anywhere}
 .miss .btn{display:grid;place-items:center;text-decoration:none;color:var(--ink);background:var(--paper);font-size:16px;min-height:48px}
+.lv{position:relative;display:flex;gap:2px;height:14px;margin-top:14px}
+.lv i{background:var(--c);border-radius:3px}
+.lv s{position:absolute;top:-6px;width:6px;height:26px;margin-left:-3px;border-radius:3px;background:var(--ink);border:1px solid var(--paper)}
+.meter .small{margin-top:10px}
