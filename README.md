@@ -14,7 +14,7 @@ A fan-made tribute, not affiliated with Krillion.
 
 ## How answers are scored
 
-`lookup.js` checks every answer live. Deezer and MusicBrainz cover tracks and artists; Wikipedia covers clubs, labels, gear, festivals and styles. Popularity becomes a depth from 0 to 100 using the `CHART` table at the top of that file, and depth sets the level. Answers in `data.js` average our own rating with live popularity, and still work if the databases are down. Open `test.html` to see the live results for a set of sample answers.
+`lookup.js` checks every answer live. Deezer covers tracks and artists; Wikipedia covers artist facts, clubs, labels, gear, festivals and styles. Popularity becomes a depth from 0 to 100 using the `CHART` table at the top of that file, and depth sets the level. Answers in `data.js` average our own rating with live popularity, and still work if the databases are down. Open `test.html` to see the live results for a set of sample answers.
 
 ## Reported answers
 

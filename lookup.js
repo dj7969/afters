@@ -1,7 +1,7 @@
 // The analyser. For any answer it asks open music databases: is it real, does it fit the prompt, how well known is it?
 //   Deezer       tracks and artists: stream rank, fan count, release dates, genre
-//   MusicBrainz  artists: country, group or solo, gender
-//   Wikipedia    clubs, labels, gear, festivals, styles: what it is, where it is, daily page views
+//   MusicBrainz  artists: country, group or solo, gender (robot only)
+//   Wikipedia    the same artist facts, plus clubs, labels, gear, festivals, styles: what it is, where it is, daily page views
 // Used by the game, by test.html and by the GitHub robot (tools/robot.js).
 
 // THE SCORE CHART. Popularity on the left, depth (0 = everyone knows it, 100 = one in a million) on the right.
@@ -103,17 +103,17 @@ async function wikiFacts(name){
   if (!p) return null; const all = (p.description||'')+'. '+(p.extract||''), desc = p.description||'', first = all.slice(0,300), tags = [];
   const c = FROM.find(([,re]) => re.test(desc)) || FROM.map(([t,re]) => [t,first.search(re)]).filter(x => x[1]>=0).sort((a,b) => a[1]-b[1])[0]; if (c) tags.push(c[0]);
   if (/\b(duo|trio|group|band|collective)\b/i.test(first)) tags.push('d'); else if ((all.match(/\b(she|her)\b/gi)||[]).length > (all.match(/\b(he|his)\b/gi)||[]).length) tags.push('w');
-  return {tags, dance:/\bdjs?\b|house music|electronic|techno|dance music/i.test(all)};
+  return {tags, dance:/\bdjs?\b|house|techno|garage|electronic (dance )?music|dance music/i.test(desc) || /\bdjs?\b|house music|electronic (dance )?music (duo|producer|group|artist)|dance music/i.test(first)};
 }
-let mbDown = false;
+let mbDown = inBrowser; // MusicBrainz never answered web pages in phone tests, so only the robot uses it
 async function mbFacts(name){
   if (mbDown) return null;
   try {
-    const d = await within(inBrowser?3000:10000, json('https://musicbrainz.org/ws/2/artist?fmt=json&limit=10&query='+enc(`artist:"${name.replace(/["\\]/g,'')}"`)));
+    const d = await within(10000, json('https://musicbrainz.org/ws/2/artist?fmt=json&limit=10&query='+enc(`artist:"${name.replace(/["\\]/g,'')}"`)));
     const same = (d.artists||[]).filter(m => squash(m.name)===squash(name)), electro = m => (m.tags||[]).some(t => DANCE.test(t.name)) || /\bdj\b|producer|house|electronic|techno/i.test(m.disambiguation||''), m = same.find(electro) || (same.length===1 ? same[0] : null);
     if (!m) return null; const tags = []; if (SCENE[m.country]) tags.push(SCENE[m.country]); if (m.type==='Group') tags.push('d'); if (m.gender==='female') tags.push('w');
     return {tags, dance:electro(m)};
-  } catch(e) { mbDown = inBrowser; throw e; } // don't make the player wait for it again this visit
+  } catch(e) { mbDown = true; throw e; }
 }
 async function checkArtist(q, text){
   const a = await findArtist(text); if (!a) return {why:'none'};
