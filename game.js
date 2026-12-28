@@ -1,0 +1,85 @@
+{
+const $ = id => document.getElementById(id), card = $('card'), READ = 3000, TIME = 25000;
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const load = (k,d) => { try { return JSON.parse(localStorage.getItem('dh.'+k)) ?? d; } catch(e) { return d; } };
+const save = (k,v) => { try { localStorage.setItem('dh.'+k,JSON.stringify(v)); } catch(e) {} };
+let hist = load('hist',{}), g = load('cur',null), raf = 0, shown = 0;
+const fmt = n => n.toLocaleString('en-US'), pts = r => r.reduce((s,x) => s+(x.t?TIERS[x.t].p:0),0);
+const fg = t => t===4||t>=5||!t ? '#fff' : '#2a0f1c', col = t => t ? TIERS[t].c : '#2a0f1c';
+const label = o => o.by ? `${o.name} by ${o.by}` : o.name;
+const show = (html,tall) => { cancelAnimationFrame(raf); card.className = tall?'tall':''; card.innerHTML = html; card.scrollTop = 0; };
+function gauge(m,vis=true){ $('gauge').hidden = !vis; const from = shown, t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; shown = m;
+  const f = t => { const k = still?1:Math.min(1,(t-t0)/1700); $('depth').textContent = fmt(Math.round((from+(m-from)*(1-(1-k)**3))/10)*10); if (k<1 && shown===m) requestAnimationFrame(f); }; f(t0); }
+function goto(m,vis){ sink(m); gauge(m,vis); Beat.depth(m); }
+const dots = () => `<span class="dots" role="img" aria-label="Prompt ${Math.min(g.i+1,7)} of 7">${g.set.map((_,i) => { const r = g.res[i]; return `<i class="${r&&!r.t?'miss':''} ${!r&&i===g.i?'now':''}" ${r&&r.t?`style="--c:${col(r.t)}"`:''}></i>`; }).join('')}</span>`;
+
+function stats(){ const ds = Object.keys(hist).map(Number).sort((a,b) => a-b), sc = ds.map(d => pts(hist[d].res)); let s = 0, d = dayNo(); if (!hist[d]) d--; while (hist[d]) { s++; d--; }
+  return {n:ds.length, streak:s, best:Math.max(0,...sc), avg:ds.length?Math.round(sc.reduce((a,b)=>a+b)/ds.length):0}; }
+const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--c:${t.c};--w:${t.p}%"><b>${t.n}</b><i></i><span>${fmt(t.p*10)} W</span></li>`).join('')}</ul>`;
+
+function home(){
+  Beat.run(false); Beat.tension(false); goto(0,false);
+  const n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
+  show(`<h1>Deep House</h1><p>Seven prompts, 25 seconds each. The rarer your answer, the further you ride the board, from the first record to the packed room.</p>
+  <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div>
+  <details class="how"><summary>How to play</summary><p>Type one answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised you can try again until the clock runs out. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Rarity is an editor's estimate of how well known each answer is, not a live count of players.</p></details>`);
+  $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
+  $('free').onclick = () => mid&&!g.day ? resume() : start(0);
+}
+function start(day){ g = {day, set: day?daily(day):randomSet(), i:0, res:[]}; open(); }
+function open(){ g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
+function resume(){ g.next ? reveal() : ask(); }
+function ask(){
+  const q = BYID[g.set[g.i]]; Beat.run(true); goto(pts(g.res)*10);
+  show(`<div class="top">${dots()}<span id="secs">25</span></div><h2>${esc(q.text)}</h2>${q.hint?`<p class="small">${esc(q.hint)}</p>`:''}
+  <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Your answer"><button class="btn">Play</button></form>
+  <p id="msg" class="small" role="status">Read it first. The clock starts in 3 seconds.</p><button id="pass" class="btn alt" style="min-height:44px;font-size:15px">Pass on this one</button>`);
+  $('ans').focus({preventScroll:true}); let begun = false, tense = false;
+  const loop = () => { const el = Date.now()-g.t0-READ, left = Math.max(0,TIME-Math.max(0,el));
+    $('secs').textContent = Math.ceil(left/1000); $('bar').firstElementChild.style.transform = `scaleX(${left/TIME})`;
+    if (el>=0 && !begun) { begun = true; if (/^Read it/.test($('msg').textContent)) $('msg').textContent = ''; }
+    if (left<6000 && !tense) { tense = true; $('bar').classList.add('hot'); Beat.tension(true); }
+    if (!left) { const v = $('ans').value.trim(), r = v && el<TIME+1500 ? judge(q,v) : {}; return finish(r.ok, v, true); }
+    raf = requestAnimationFrame(loop); };
+  loop();
+  $('f').onsubmit = e => { e.preventDefault(); const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) return finish(r.ok,v);
+    $('msg').textContent = r.misfit ? `${label(r.misfit)}${r.misfit.years?` (${r.misfit.years[0]})`:''} is a good shout, but it doesn't fit this prompt. Try another.` : r.shelf ? `We know ${r.shelf.name} as ${NOUN[r.shelf.kind]}. This one wants ${NOUN[q.kind]}.` : `"${v}" isn't in our crates. Check the spelling or try another.`;
+    $('ans').select(); $('f').classList.remove('shake'); void $('f').offsetWidth; $('f').classList.add('shake'); };
+  $('pass').onclick = () => finish(null,'');
+}
+function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
+  g.res.push(o ? {t:o.tier,a:label(o)} : {t:0,a:typed,late:!!late}); g.next = true;
+  if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res}; save('hist',hist); } }
+  save('cur',g); Beat.hit(o?o.tier:0); reveal(); }
+function reveal(){
+  const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); goto(pts(g.res)*10);
+  const deep = answers(q).filter(o => o.tier>=5 && label(o)!==r.a), pick = deep[(g.i*7+g.t0)%deep.length];
+  show(`<div class="top">${dots()}<b>${fmt(pts(g.res))} pts</b></div><div class="tier" style="--c:${col(r.t)};--fg:${fg(r.t)}"><div class="big">${T?T.n:r.late?"Time's up":'Passed'}</div><p>${T?`+${T.p} points, ${fmt(T.p*10)} more watts`:'No points, the fader stays put'}</p></div>
+  ${T?`<p><b>${esc(r.a)}</b><br>${T.d}</p>`:''}${pick&&r.t<6?`<p class="small">Would have gone further: ${esc(label(pick))}</p>`:''}
+  <div class="row"><button class="btn" id="nx">${g.over?'See your result':'Next prompt'}</button></div>`);
+  $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; $('nx').focus({preventScroll:true});
+}
+const rank = p => p>=600?'Living legend':p>=480?'Selector':p>=350?'Crate digger':p>=220?'Resident DJ':p>=100?'Warm-up act':'Stuck at the door';
+const share = x => `Deep House ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700`;
+function results(x){
+  const p = pts(x.res), s = stats(); goto(p*10);
+  show(`<p class="small">${x.day?'Daily set #'+x.day:'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p><div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
+  <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button></div><div id="cpx"></div>
+  ${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>`:''}
+  <h2 style="font-size:22px;margin:18px 0 8px">What you could have said</h2>
+  ${x.set.map((id,i) => { const q = BYID[id], r = x.res[i]; return `<details style="--c:${col(r.t)}"><summary><span class="sw"></span><span class="rec">${esc(q.text)}<small>${r.t?`${esc(r.a)}, ${TIERS[r.t].p} points`:'No score'}</small></span></summary><div class="list">${[6,5,4,3,2,1].map(t => { const l = answers(q).filter(o => o.tier===t); return l.length?`<div style="--c:${col(t)}"><b>${TIERS[t].n}, ${TIERS[t].p}</b><br>${l.map(o => esc(label(o))).join('; ')}</div>`:''; }).join('')}</div></details>`; }).join('')}`,true);
+  $('again').onclick = () => start(0);
+  $('cp').onclick = async () => { try { await navigator.clipboard.writeText(share(x)); $('cp').textContent = 'Copied'; } catch(e) { $('cpx').innerHTML = '<textarea id="copybox" readonly aria-label="Your result, ready to copy"></textarea>'; $('copybox').value = share(x); $('copybox').select(); } };
+  if (x.day) countdown();
+}
+function countdown(){ const e = $('cd'); if (!e) return; const n = new Date(), m = new Date(n.getFullYear(),n.getMonth(),n.getDate()+1), s = Math.max(0,Math.floor((m-n)/1000)), z = v => String(v).padStart(2,'0');
+  e.textContent = `Next set in ${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)}`; setTimeout(() => e.isConnected && countdown(),1000); }
+const sndUI = () => { $('snd').textContent = Beat.on?'Music on':'Music off'; $('snd').setAttribute('aria-pressed',Beat.on); };
+Beat.set(load('snd',true)); sndUI();
+$('snd').onclick = () => { Beat.set(!Beat.on); save('snd',Beat.on); sndUI(); };
+$('home').onclick = home;
+addEventListener('resize',() => { fit(); sink(shown); });
+// A dive left over from an earlier day is dropped; a live one waits behind "Resume".
+if (g && (!Array.isArray(g.set) || g.set.some(id => !BYID[id]) || (g.day && g.day!==dayNo()) || g.over)) g = null;
+home();
+}
