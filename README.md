@@ -1,6 +1,6 @@
-# NicheDJ
+# Afters
 
-**[Play NicheDJ](https://dj7969.github.io/krillionhouse/)**
+**[Play Afters](https://dj7969.github.io/krillionhouse/)**
 
 A free daily house music game: seven prompts, 25 seconds each, and the rarer your answer the further you ride a giant DJ board.
 

@@ -12,7 +12,7 @@ concurrency: answers
 jobs:
   check:
     if: >-
-      (startsWith(github.event.issue.title, 'NicheDJ answers') || startsWith(github.event.issue.title, 'Krillionhouse answers')) &&
+      (startsWith(github.event.issue.title, 'Afters answers') || startsWith(github.event.issue.title, 'NicheDJ answers') || startsWith(github.event.issue.title, 'Krillionhouse answers')) &&
       (github.event.action == 'opened' || github.event.label.name == 'approved')
     runs-on: ubuntu-latest
     timeout-minutes: 10
