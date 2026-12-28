@@ -1,4 +1,4 @@
-const fs=require('fs');const src=fs.readFileSync(__dirname+'/data.js','utf8')+fs.readFileSync(__dirname+'/engine.js','utf8');
+const fs=require('fs');const src=fs.readFileSync(__dirname+'/data.js','utf8')+'\n'+fs.readFileSync(__dirname+'/community.js','utf8')+fs.readFileSync(__dirname+'/engine.js','utf8');
 eval(src+`
 for(const q of ALL){const c=[0,0,0,0,0,0,0];answers(q).forEach(o=>c[o.tier]++);console.log(q.id.padEnd(5),answers(q).length,c.slice(1).join(' '))}
 for(const k in POOL){const s=new Set;POOL[k].forEach(o=>{if(!(o.tier>=1&&o.tier<=6))console.log('BAD',o);const i=o.name+(o.by||'');if(s.has(i))console.log('dup',k,i);s.add(i)})}

@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id), card = $('card'), READ = 3000, TIME
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem('dh.'+k)) ?? d; } catch(e) { return d; } };
 const save = (k,v) => { try { localStorage.setItem('dh.'+k,JSON.stringify(v)); } catch(e) {} };
+for (const t of load('learned',[])) learn(t); // tracks this player taught the game earlier
 let hist = load('hist',{}), g = load('cur',null), raf = 0, shown = 0;
 const fmt = n => n.toLocaleString('en-US'), pts = r => r.reduce((s,x) => s+(x.t?TIERS[x.t].p:0),0);
 const fg = t => t===4||t>=5||!t ? '#fff' : '#2a0f1c', col = t => t ? TIERS[t].c : '#2a0f1c';
@@ -22,7 +23,7 @@ function home(){
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
   show(`<h1>Krillionhouse</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div>
-  ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Rarity is an editor's estimate of how well known each answer is, not a live count of players.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
+  ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Rarity is an editor's estimate of how well known each answer is, not a live count of players. Tracks we don't know are looked up in Apple's music catalogue, and score as Rare if they check out. The game remembers them for next time.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
   $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0);
 }
@@ -34,7 +35,7 @@ function ask(){
   show(`<div class="top">${dots()}<span id="secs" class="read">3</span></div><h2>${esc(q.text)}</h2>${q.hint?`<p class="small">${esc(q.hint)}</p>`:''}
   <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Get ready"><button class="btn" id="send" disabled>Play</button></form>
   <p id="msg" class="small" role="status">Read the prompt</p><button id="pass" class="btn alt" style="min-height:44px;font-size:15px">Pass</button>`);
-  $('ans').focus({preventScroll:true}); let begun = false, tense = false;
+  $('ans').focus({preventScroll:true}); let begun = false, tense = false, busy = false;
   $('ans').onbeforeinput = e => { if (!begun) e.preventDefault(); };
   const loop = () => { const el = Date.now()-g.t0-READ, left = Math.max(0,TIME-Math.max(0,el));
     $('secs').textContent = el<0 ? Math.ceil(-el/1000) : Math.ceil(left/1000); $('bar').firstElementChild.style.transform = `scaleX(${left/TIME})`;
@@ -43,14 +44,25 @@ function ask(){
     if (!left) { const v = $('ans').value.trim(), r = v && el<TIME+1500 ? judge(q,v) : {}; return finish(r.ok, v, true); }
     raf = requestAnimationFrame(loop); };
   loop();
-  $('f').onsubmit = e => { e.preventDefault(); if (!begun) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) return finish(r.ok,v);
-    $('msg').textContent = r.misfit ? `${label(r.misfit)}${r.misfit.years?` (${r.misfit.years[0]})`:''} is a good shout, but it doesn't fit this prompt. Try another.` : r.shelf ? `We know ${r.shelf.name} as ${NOUN[r.shelf.kind]}. This one wants ${NOUN[q.kind]}.` : `"${v}" isn't in our crates. Check the spelling or try another.`;
+  $('f').onsubmit = async e => { e.preventDefault(); if (!begun || busy) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) return finish(r.ok,v);
+    if (q.kind==='tracks' && !r.misfit && !r.shelf) { // not ours: ask the music catalogue, with the clock stopped
+      busy = true; cancelAnimationFrame(raf); $('send').disabled = $('pass').disabled = true; $('ans').readOnly = true; $('msg').textContent = 'Checking the wider music catalogue…';
+      const at = Date.now(), form = $('f'), l = await lookup(q,v); if (!form.isConnected) return;
+      g.t0 += Date.now()-at; save('cur',g); busy = false; $('send').disabled = $('pass').disabled = false; $('ans').readOnly = false; note(v);
+      if (l.ok) { const t = {...l.ok, tier:UNLISTED}; if (learn(t)) save('learned',[...load('learned',[]),t].slice(-300)); }
+      if (l.ok) return finish({tier:UNLISTED, name:l.ok.name, by:l.ok.by},v);
+      r.vague = l.artist; loop();
+    } else if (!r.misfit && !r.shelf) note(v);
+    $('msg').textContent = r.vague ? `Lots of tracks are called "${v}". Add the artist's name.` : r.misfit ? `${label(r.misfit)}${r.misfit.years?` (${r.misfit.years[0]})`:''} is a good shout, but it doesn't fit this prompt. Try another.` : r.shelf ? `We know ${r.shelf.name} as ${NOUN[r.shelf.kind]}. This one wants ${NOUN[q.kind]}.` : `"${v}" isn't in our crates. Check the spelling or try another.`;
     $('ans').value = ''; $('ans').focus({preventScroll:true}); $('f').classList.remove('shake'); void $('f').offsetWidth; $('f').classList.add('shake'); };
   $('pass').onclick = () => finish(null,'');
 }
+function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m => m.p===g.set[g.i] && m.a===v)) g.miss.push({p:g.set[g.i],a:v.replace(/\s+/g,' ')}); save('cur',g); }
+const REPO = 'https://github.com/cmack7969/krillionhouse';
+const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Krillionhouse answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
   g.res.push(o ? {t:o.tier,a:label(o)} : {t:0,a:typed,late:!!late}); g.next = true;
-  if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res}; save('hist',hist); } }
+  if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res,miss:g.miss}; save('hist',hist); } }
   save('cur',g); Beat.hit(o?o.tier:0); reveal(); }
 function reveal(){
   const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); goto(pts(g.res)*10);
@@ -67,6 +79,7 @@ function results(x){
   show(`<p class="small">${x.day?'Daily set #'+x.day:'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p><div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
   <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
   ${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>`:''}
+  ${x.miss&&x.miss.length?`<div class="miss"><b>Answers we didn't have</b><p>${x.miss.map(m => esc(m.a)).join(', ')}</p><a class="btn alt" href="${esc(reportURL(x.miss))}" target="_blank" rel="noopener">Report them on GitHub</a><p class="small">Think we got it wrong? Reports are public and need a free GitHub account.</p></div>`:''}
   <h2 style="font-size:22px;margin:18px 0 8px">What you could have said</h2>
   ${x.set.map((id,i) => { const q = BYID[id], r = x.res[i]; return `<details style="--c:${col(r.t)}"><summary><span class="sw"></span><span class="rec">${esc(q.text)}<small>${r.t?`${esc(r.a)}, ${TIERS[r.t].p} points`:'No score'}</small></span></summary><div class="list">${[6,5,4,3,2,1].map(t => { const l = answers(q).filter(o => o.tier===t); return l.length?`<div style="--c:${col(t)}"><b>${TIERS[t].n}, ${TIERS[t].p}</b><br>${l.map(o => esc(label(o))).join('; ')}</div>`:''; }).join('')}</div></details>`; }).join('')}`,true);
   $('again').onclick = () => start(0); $('hm').onclick = home;

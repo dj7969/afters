@@ -19,7 +19,7 @@ function keysFor(kind, s){
   return out.filter(Boolean);
 }
 const POOL = {};
-for (const kind in DATA) POOL[kind] = DATA[kind].split(';').map(r => r.trim()).filter(Boolean).map(r => {
+function entry(kind, r){
   const f = r.split('|'), tr = kind === 'tracks', o = {kind, name:f[0].trim()};
   if (tr) { o.by = f[1]; o.years = f[2].split('/').map(Number); o.tier = +f[3]; }
   else o.tier = +f[1];
@@ -31,7 +31,8 @@ for (const kind in DATA) POOL[kind] = DATA[kind].split(';').map(r => r.trim()).f
   if (tr) for (const n of names) for (const w of new Set([o.by, ...o.by.split(/, | & | vs /)])) { const a = words(w).replace(/ /g,''), k = words(n).replace(/ /g,''); if (a) o.full = (o.full||[]).concat(k+a, k+'by'+a, a+k); }
   o.keys = [...ks];
   return o;
-}).filter(o => o.tier < 7);
+}
+for (const kind in DATA) POOL[kind] = DATA[kind].split(';').map(r => r.trim()).filter(Boolean).map(r => entry(kind,r)).filter(o => o.tier < 7);
 
 function dist(a, b, max){
   if (Math.abs(a.length-b.length) > max) return 99;
@@ -155,6 +156,12 @@ OLD: [
   P('me','tracks','Name a house track with "me", "my" or "I" in the title',word(/ (me|my|i|im|ill|ive) /),'"I\'ll", "I\'m" and "I\'ve" count')]};
 const ALL = Object.values(DECKS).flat(), BYID = Object.fromEntries(ALL.map(q => [q.id,q]));
 function answers(q){ return q.cache || (q.cache = POOL[q.kind].filter(q.f).sort((a,b) => a.tier-b.tier)); }
+// Add a verified track while playing. Returns its row, or '' if we already had it.
+function learn(t){
+  const c = v => String(v).replace(/[|;]/g,' ').trim(), row = `${c(t.name)}|${c(t.by)}|${+t.year}|${+t.tier}`, o = entry('tracks',row);
+  if (!o.keys.length || !o.years[0] || !(o.tier>=1 && o.tier<=6) || POOL.tracks.some(p => p.by===o.by && p.name===o.name)) return '';
+  POOL.tracks.push(o); for (const q of ALL) if (q.kind==='tracks') q.cache = null; return row;
+}
 const EPOCH = Date.UTC(2026,11,28);
 const dayNo = (d = new Date()) => Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-EPOCH)/864e5)+1;
 // Five of the seven prompts look at 2005 onwards, one is general, one alternates between the roots and general.

@@ -1,0 +1,50 @@
+name: Check reported answers
+# The owner's reports are applied straight away. Anyone else's are only checked,
+# and wait until the owner adds the "approved" label.
+on:
+  issues:
+    types: [opened, labeled]
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency: answers
+jobs:
+  check:
+    if: >-
+      startsWith(github.event.issue.title, 'Krillionhouse answers') &&
+      (github.event.action == 'opened' || github.event.label.name == 'approved')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUM: ${{ github.event.issue.number }}
+      APPLY: ${{ github.event.action == 'labeled' || github.event.issue.author_association == 'OWNER' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: robot
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node tools/robot.js && node check.js > /dev/null
+      - name: Save and rebuild the site
+        run: |
+          if git diff --quiet -- community.js; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add verified answers from report #$NUM" -- community.js
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/$GH_REPO/pages/builds"
+      - name: Reply
+        env:
+          HUMAN: ${{ steps.robot.outputs.human }}
+          WAITING: ${{ steps.robot.outputs.waiting }}
+        run: |
+          gh label create approved --color 1c8a86 --description "Add the verified answers" 2>/dev/null || true
+          gh label create "needs review" --color f6c62d --description "A person should check these" 2>/dev/null || true
+          gh issue comment "$NUM" --body-file reply.md
+          if [ "$HUMAN" = true ]; then gh issue edit "$NUM" --add-label "needs review"; fi
+          if [ "$HUMAN" != true ] && [ "$WAITING" != true ]; then gh issue close "$NUM"; fi

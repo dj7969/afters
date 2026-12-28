@@ -74,3 +74,5 @@ form .btn{flex:0 0 auto;min-height:56px}
 .btn:disabled{background:#ecdcc8;color:#6b4a57;cursor:default}
 .foot{border-top:2px solid #ecdcc8;padding-top:10px;margin-bottom:0}
 #hm{flex:0 1 120px}
+.miss{background:#f7dcb8;border-radius:10px;padding:14px 16px;margin-top:16px;overflow-wrap:anywhere}
+.miss .btn{display:grid;place-items:center;text-decoration:none;color:var(--ink);background:var(--paper);font-size:16px;min-height:48px}
