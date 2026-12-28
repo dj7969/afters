@@ -161,7 +161,12 @@ function learn(t){
   const c = v => String(v==null?'':v).replace(/[|;]/g,' ').trim(), tr = t.kind==='tracks', tier = +t.tier;
   if (!POOL[t.kind] || !(tier>=1 && tier<=6) || !c(t.name)) return '';
   const row = tr ? `${c(t.name)}|${c(t.by)}|${+t.year}|${tier}` : `${c(t.name)}|${tier}|${(t.tags||[]).map(c).join(' ')}`, o = entry(t.kind,row);
-  if (!o.keys.length || (tr && !o.years[0]) || POOL[t.kind].some(p => p.name===o.name && p.by===o.by)) return '';
+  if (!o.keys.length || (tr && !o.years[0]) ) return '';
+  const old = POOL[t.kind].find(p => p.name===o.name && p.by===o.by);
+  if (old) { // learned earlier from another prompt: add any new facts
+    const fresh = o.tags.filter(x => !old.tags.includes(x)); if (!old.learned || !fresh.length) return '';
+    old.tags.push(...fresh); for (const q of ALL) if (q.kind===t.kind) q.cache = null; return row; }
+  o.learned = true;
   POOL[t.kind].push(o); for (const q of ALL) if (q.kind===t.kind) q.cache = null; return row;
 }
 const EPOCH = Date.UTC(2026,11,28);

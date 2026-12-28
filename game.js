@@ -49,7 +49,7 @@ function ask(){
     const at = Date.now(), form = $('f'), out = await job(); if (!form.isConnected) return null;
     g.t0 += Date.now()-at; save('cur',g); busy = false; $('send').disabled = $('pass').disabled = false; $('ans').readOnly = false; loop(); return out; };
   $('f').onsubmit = async e => { e.preventDefault(); if (!begun || busy) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) { const m = await pause('Measuring how deep that is…', () => measure(r.ok)); return m && finish({...r.ok, ...m, tier:levelOf(m.depth)},v); }
-    let l = {}, unknown = !r.misfit && !r.shelf;
+    let l = {}, unknown = r.misfit ? r.misfit.learned : !r.shelf; if (unknown) r.misfit = null;
     if (unknown) {
       l = await pause('Checking the music databases…', () => analyse(q,v)); if (!l) return; note(v);
       if (l.ok) { const t = {...l.ok, tier:levelOf(l.ok.depth)}; if (learn(t)) save('learned2',[...load('learned2',[]),t].slice(-400)); return finish(t,v); }
