@@ -36,7 +36,7 @@ async function deezer(path){
   if (!d || d.error) throw Error('Deezer refused'); return d;
 }
 async function json(url){
-  const r = await fetch(url, {signal:AbortSignal.timeout(6000), ...(inBrowser?{}:{headers:{'User-Agent':'krillionhouse-robot/1.0'}})});
+  const r = await fetch(url, {signal:AbortSignal.timeout(6000), ...(inBrowser?{}:{headers:{'User-Agent':'nichedj-robot/1.0'}})});
   if (!r.ok) throw Error(new URL(url).hostname+' '+r.status); const d = await r.json(); if (d.error) throw Error('refused'); return d;
 }
 const within = (ms,p) => Promise.race([p, new Promise((_,no) => setTimeout(() => no(Error('too slow')),ms))]);
