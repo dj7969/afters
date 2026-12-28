@@ -96,12 +96,16 @@ async function findArtist(text){
 const UK = /\b(uk|united kingdom|british|english|scottish|welsh|england|scotland|wales|london|manchester|liverpool|leeds|glasgow|bristol|birmingham|sheffield|edinburgh|belfast|northern ireland|brighton|nottingham)\b/i, US = /\b(u\.s\.|usa|united states|american|new york|brooklyn|manhattan|chicago|detroit|los angeles|san francisco|miami|new jersey|las vegas|california|illinois|michigan|florida|philadelphia|washington)\b/i, IB = /ibiza/i,
   EU = /\b(german|germany|berlin|frankfurt|cologne|munich|hamburg|french|france|paris|dutch|netherlands|amsterdam|rotterdam|italian|italy|rome|milan|spanish|spain|barcelona|madrid|portug|lisbon|belgi|brussels|ghent|swiss|switzerland|zurich|austria|vienna|swed|stockholm|norw|oslo|danish|denmark|copenhagen|finland|finnish|helsinki|poland|polish|croatia|croatian|greek|greece|mykonos|romania|hungar|budapest|czech|prague|serbia)/i;
 const FROM = [['za',/south africa/i],['uk',UK],['nl',/\b(dutch|netherlands|amsterdam|rotterdam)\b/i],['fr',/\b(french|france|paris)\b/i],['de',/\b(german|germany|berlin|frankfurt|hamburg|cologne|munich)\b/i],['it',/\b(italian|italy|rome|milan|naples)\b/i],['nord',/\b(swedish|sweden|norwegian|norway|danish|denmark|finnish|finland|icelandic|iceland)\b/i],['ca',/\b(canadian|canada|toronto|montreal|vancouver)\b/i],['au',/\baustralian?\b/i],['br',/\bbrazil(ian)?\b/i],['jp',/\bjapan(ese)?\b/i],['ar',/\bargentin/i],['cl',/\bchile(an)?\b/i],['ma',/\bmorocc/i],['co',/\bcolombian?\b/i],['ie',/\b(irish|ireland)\b/i],['be',/\bbelgi/i],['es',/\b(spanish|spain|barcelona|madrid)\b/i],['ch',/\b(swiss|switzerland)\b/i],['us',US]];
+// Scenes. Only counts where the artist is from or based, so "influenced by Chicago house" doesn't.
+const CITY = {chi:'chicago', det:'detroit', nyc:'new york(?: city)?|nyc|brooklyn|queens|the bronx|harlem|manhattan|staten island|new jersey|newark|jersey city'};
+const inScene = (t,city) => new RegExp(`\\b(?:from|based in|born in|born and raised in|raised in|grew up in|native of|hails from|formed in|founded in|resident of)\\s+(?:the )?(?:(?:south|west|north|east) side of )?(?:[\\w.]+, )?(?:${city})\\b(?! house| techno| records)|\\b(?:${city})(?:-based|-born| native| dj\\b| producer| duo| house (?:music )?(?:dj|producer|duo|musician|group))`,'i').test(t);
 // Facts about an artist: {tags, dance}. Each source may be slow or missing, so neither is relied on alone.
 async function wikiFacts(name){
   const d = await json('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&generator=search&gsrlimit=6&prop=description%7Cextracts&exintro=1&explaintext=1&exlimit=6&exchars=700&gsrsearch='+enc(name+' DJ record producer'));
   const p = Object.values((d.query||{}).pages||{}).sort((a,b) => a.index-b.index).find(p => squash(p.title.replace(/\s*\([^)]*\)/g,''))===squash(name) && /\bdjs?\b|producer|house|electronic|dance|singer|duo/i.test((p.description||'')+' '+(p.extract||'')));
   if (!p) return null; const all = (p.description||'')+'. '+(p.extract||''), desc = p.description||'', first = all.slice(0,300), tags = [];
   const c = FROM.find(([,re]) => re.test(desc)) || FROM.map(([t,re]) => [t,first.search(re)]).filter(x => x[1]>=0).sort((a,b) => a[1]-b[1])[0]; if (c) tags.push(c[0]);
+  if (!c || c[0]==='us') for (const k in CITY) if (inScene(all,CITY[k])) { if (!tags.includes('us')) tags.push('us'); tags.push(k); }
   if (/\b(duo|trio|group|band|collective)\b/i.test(first)) tags.push('d'); else if ((all.match(/\b(she|her)\b/gi)||[]).length > (all.match(/\b(he|his)\b/gi)||[]).length) tags.push('w');
   return {tags, dance:/\bdjs?\b|house|techno|garage|electronic (dance )?music|dance music/i.test(desc) || /\bdjs?\b|house music|electronic (dance )?music (duo|producer|group|artist)|dance music/i.test(first)};
 }
@@ -124,7 +128,7 @@ async function checkArtist(q, text){
   const fans = a.nb_fan||0, done = () => dance && q.f({kind:'artists',name:a.name,tags}) && {ok:{kind:'artists', name:a.name, tags, depth:depthOf('fans',fans), fact:`${fans.toLocaleString('en-US')} fans on Deezer`}};
   let r = done(); if (r) return r;
   for (const p of more) { const f = await p; if (!f) continue; heard = true; dance = dance||f.dance;
-    for (const t of f.tags) { const place = t!=='d'&&t!=='w'; if (place && placed) continue; if (place) placed = true; if (!tags.includes(t)) tags.push(t); }
+    for (const t of f.tags) { const place = t!=='d'&&t!=='w'&&!CITY[t]; if (place && placed) continue; if (place) placed = true; if (!tags.includes(t)) tags.push(t); }
     if (r = done()) return r; }
   return {why:!dance?'genre':heard?'fit':'facts', name:a.name};
 }
