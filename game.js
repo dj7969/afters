@@ -19,10 +19,10 @@ const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--
 
 function home(){
   Beat.run(false); Beat.tension(false); goto(0,false);
-  const n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
-  show(`<h1>Deep House</h1><p>Seven prompts, 25 seconds each. The rarer your answer, the further you ride the board, from the first record to the packed room.</p>
+  const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
+  show(`<h1>Krillionhouse</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div>
-  <details class="how"><summary>How to play</summary><p>Type one answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised you can try again until the clock runs out. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Rarity is an editor's estimate of how well known each answer is, not a live count of players.</p></details>`);
+  ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Rarity is an editor's estimate of how well known each answer is, not a live count of players.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
   $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0);
 }
@@ -31,20 +31,21 @@ function open(){ g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
 function resume(){ g.next ? reveal() : ask(); }
 function ask(){
   const q = BYID[g.set[g.i]]; Beat.run(true); goto(pts(g.res)*10);
-  show(`<div class="top">${dots()}<span id="secs">25</span></div><h2>${esc(q.text)}</h2>${q.hint?`<p class="small">${esc(q.hint)}</p>`:''}
-  <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Your answer"><button class="btn">Play</button></form>
-  <p id="msg" class="small" role="status">Read it first. The clock starts in 3 seconds.</p><button id="pass" class="btn alt" style="min-height:44px;font-size:15px">Pass on this one</button>`);
+  show(`<div class="top">${dots()}<span id="secs" class="read">3</span></div><h2>${esc(q.text)}</h2>${q.hint?`<p class="small">${esc(q.hint)}</p>`:''}
+  <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Get ready"><button class="btn" id="send" disabled>Play</button></form>
+  <p id="msg" class="small" role="status">Read the prompt</p><button id="pass" class="btn alt" style="min-height:44px;font-size:15px">Pass</button>`);
   $('ans').focus({preventScroll:true}); let begun = false, tense = false;
+  $('ans').onbeforeinput = e => { if (!begun) e.preventDefault(); };
   const loop = () => { const el = Date.now()-g.t0-READ, left = Math.max(0,TIME-Math.max(0,el));
-    $('secs').textContent = Math.ceil(left/1000); $('bar').firstElementChild.style.transform = `scaleX(${left/TIME})`;
-    if (el>=0 && !begun) { begun = true; if (/^Read it/.test($('msg').textContent)) $('msg').textContent = ''; }
+    $('secs').textContent = el<0 ? Math.ceil(-el/1000) : Math.ceil(left/1000); $('bar').firstElementChild.style.transform = `scaleX(${left/TIME})`;
+    if (el>=0 && !begun) { begun = true; $('secs').className = ''; $('send').disabled = false; $('ans').placeholder = 'Your answer'; $('msg').textContent = ''; }
     if (left<6000 && !tense) { tense = true; $('bar').classList.add('hot'); Beat.tension(true); }
     if (!left) { const v = $('ans').value.trim(), r = v && el<TIME+1500 ? judge(q,v) : {}; return finish(r.ok, v, true); }
     raf = requestAnimationFrame(loop); };
   loop();
-  $('f').onsubmit = e => { e.preventDefault(); const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) return finish(r.ok,v);
+  $('f').onsubmit = e => { e.preventDefault(); if (!begun) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v); if (r.ok) return finish(r.ok,v);
     $('msg').textContent = r.misfit ? `${label(r.misfit)}${r.misfit.years?` (${r.misfit.years[0]})`:''} is a good shout, but it doesn't fit this prompt. Try another.` : r.shelf ? `We know ${r.shelf.name} as ${NOUN[r.shelf.kind]}. This one wants ${NOUN[q.kind]}.` : `"${v}" isn't in our crates. Check the spelling or try another.`;
-    $('ans').select(); $('f').classList.remove('shake'); void $('f').offsetWidth; $('f').classList.add('shake'); };
+    $('ans').value = ''; $('ans').focus({preventScroll:true}); $('f').classList.remove('shake'); void $('f').offsetWidth; $('f').classList.add('shake'); };
   $('pass').onclick = () => finish(null,'');
 }
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
@@ -60,20 +61,22 @@ function reveal(){
   $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; $('nx').focus({preventScroll:true});
 }
 const rank = p => p>=600?'Living legend':p>=480?'Selector':p>=350?'Crate digger':p>=220?'Resident DJ':p>=100?'Warm-up act':'Stuck at the door';
-const share = x => `Deep House ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700`;
+const share = x => `Krillionhouse ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700${/github\.io$/.test(location.hostname)?'\n'+location.origin+location.pathname:''}`;
 function results(x){
   const p = pts(x.res), s = stats(); goto(p*10);
   show(`<p class="small">${x.day?'Daily set #'+x.day:'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p><div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
-  <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button></div><div id="cpx"></div>
+  <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
   ${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>`:''}
   <h2 style="font-size:22px;margin:18px 0 8px">What you could have said</h2>
   ${x.set.map((id,i) => { const q = BYID[id], r = x.res[i]; return `<details style="--c:${col(r.t)}"><summary><span class="sw"></span><span class="rec">${esc(q.text)}<small>${r.t?`${esc(r.a)}, ${TIERS[r.t].p} points`:'No score'}</small></span></summary><div class="list">${[6,5,4,3,2,1].map(t => { const l = answers(q).filter(o => o.tier===t); return l.length?`<div style="--c:${col(t)}"><b>${TIERS[t].n}, ${TIERS[t].p}</b><br>${l.map(o => esc(label(o))).join('; ')}</div>`:''; }).join('')}</div></details>`; }).join('')}`,true);
-  $('again').onclick = () => start(0);
+  $('again').onclick = () => start(0); $('hm').onclick = home;
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(share(x)); $('cp').textContent = 'Copied'; } catch(e) { $('cpx').innerHTML = '<textarea id="copybox" readonly aria-label="Your result, ready to copy"></textarea>'; $('copybox').value = share(x); $('copybox').select(); } };
   if (x.day) countdown();
 }
 function countdown(){ const e = $('cd'); if (!e) return; const n = new Date(), m = new Date(n.getFullYear(),n.getMonth(),n.getDate()+1), s = Math.max(0,Math.floor((m-n)/1000)), z = v => String(v).padStart(2,'0');
   e.textContent = `Next set in ${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)}`; setTimeout(() => e.isConnected && countdown(),1000); }
+const nav = () => { $('home').textContent = $('ans')||$('nx') ? 'Exit' : 'Home'; };
+new MutationObserver(nav).observe(card,{childList:true});
 const sndUI = () => { $('snd').textContent = Beat.on?'Music on':'Music off'; $('snd').setAttribute('aria-pressed',Beat.on); };
 Beat.set(load('snd',true)); sndUI();
 $('snd').onclick = () => { Beat.set(!Beat.on); save('snd',Beat.on); sndUI(); };

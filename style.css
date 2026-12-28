@@ -69,3 +69,8 @@ details.how{margin-top:16px}
 @media(max-width:600px){main{padding:18px 16px}.btn{min-height:48px}form .btn{padding:0 16px}}
 form .btn{flex:0 0 auto;min-height:56px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#secs.read{color:#fff;background:#2743c9;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;font-size:22px}
+#secs{min-height:44px;display:grid;place-items:center}
+.btn:disabled{background:#ecdcc8;color:#6b4a57;cursor:default}
+.foot{border-top:2px solid #ecdcc8;padding-top:10px;margin-bottom:0}
+#hm{flex:0 1 120px}
