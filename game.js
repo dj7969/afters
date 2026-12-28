@@ -21,7 +21,7 @@ const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--
 function home(){
   Beat.run(false); Beat.tension(false); goto(0,false);
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
-  show(`<h1>Krillionhouse</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
+  show(`<h1>Banger</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div>
   ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
   $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
@@ -61,7 +61,7 @@ function ask(){
 }
 function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m => m.p===g.set[g.i] && m.a===v)) g.miss.push({p:g.set[g.i],a:v.replace(/\s+/g,' ')}); save('cur',g); }
 const REPO = 'https://github.com/cmack7969/krillionhouse';
-const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Krillionhouse answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
+const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Banger answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
   g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||''} : {t:0,a:typed,late:!!late}); g.next = true;
   if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res,miss:g.miss}; save('hist',hist); } }
@@ -75,7 +75,7 @@ function reveal(){
   $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; $('nx').focus({preventScroll:true});
 }
 const rank = p => p>=600?'Living legend':p>=480?'Selector':p>=350?'Crate digger':p>=220?'Resident DJ':p>=100?'Warm-up act':'Stuck at the door';
-const share = x => `Krillionhouse ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700${/github\.io$/.test(location.hostname)?'\n'+location.origin+location.pathname:''}`;
+const share = x => `Banger ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700${/github\.io$/.test(location.hostname)?'\n'+location.origin+location.pathname:''}`;
 function results(x){
   const p = pts(x.res), s = stats(); goto(p*10);
   show(`<p class="small">${x.day?'Daily set #'+x.day:'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p><div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>

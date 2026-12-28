@@ -1,6 +1,6 @@
-# Krillionhouse
+# Banger
 
-**[Play Krillionhouse](https://cmack7969.github.io/krillionhouse/)**
+**[Play Banger](https://cmack7969.github.io/krillionhouse/)**
 
 A free daily house music game: seven prompts, 25 seconds each, and the rarer your answer the further you ride a giant DJ board.
 
