@@ -60,7 +60,7 @@ function ask(){
   $('pass').onclick = () => finish(null,'');
 }
 function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m => m.p===g.set[g.i] && m.a===v)) g.miss.push({p:g.set[g.i],a:v.replace(/\s+/g,' ')}); save('cur',g); }
-const REPO = 'https://github.com/cmack7969/krillionhouse';
+const REPO = 'https://github.com/dj7969/krillionhouse';
 const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('NicheDJ answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
   g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||''} : {t:0,a:typed,late:!!late}); g.next = true;
