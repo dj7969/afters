@@ -11,7 +11,7 @@ const label = o => o.by ? `${o.name} by ${o.by}` : o.name;
 const show = (html,tall) => { cancelAnimationFrame(raf); card.className = tall?'tall':''; card.innerHTML = html; card.scrollTop = 0; };
 function gauge(m,vis=true){ $('gauge').hidden = !vis; const from = shown, t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; shown = m;
   const f = t => { const k = still?1:Math.min(1,(t-t0)/1700); $('depth').textContent = fmt(Math.round((from+(m-from)*(1-(1-k)**3))/10)*10); if (k<1 && shown===m) requestAnimationFrame(f); }; f(t0); }
-function goto(m,vis){ sink(m); gauge(m,vis); Beat.depth(m); }
+function goto(m,vis){ Board.next(); gauge(m,vis); Beat.depth(m); }
 // What the player has collected
 const crate = load('crate',null) || Object.fromEntries(Object.values(hist).flatMap(h => h.res).filter(r => r.t).map(r => [r.a,r.t])); // first visit since the crate arrived: fill it from past daily sets
 const record = () => { const v = Object.values(crate), days = Object.keys(hist).map(Number); return {a:v.length, m:v.filter(t => t===6).length, s:streaks(days,dayNo()).max, b:Math.max(0,...days.map(d => pts(hist[d].res)))}; };
@@ -31,9 +31,9 @@ const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--
 function home(){
   Beat.run(false); Beat.tension(false); goto(0,false); heat(0);
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
-  show(`<h1>Afters</h1><p>${s.n&&!done?`Your best ride is <b>${fmt(s.best*10)} W</b>. Beat it today.`:'Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.'}</p>
+  show(`<h1>Afters</h1><p>${s.n&&!done?`Your best set is <b>${fmt(s.best*10)} W</b>. Beat it today.`:'Seven house music prompts, 25 seconds each. The rarer your answer, the deeper you dive.'}</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day||held()?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div><p class="small" id="cd"></p>
-  ${s.n?streakBox(s.k):''}<button id="crate" class="strip"><span><b>Your crate</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button><details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion. We also make <a href="https://dj7969.github.io/banger/">Banger</a>, where you guess the song.</p>`);
+  ${s.n?streakBox(s.k):''}<button id="crate" class="strip"><span><b>Your crate</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button><details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely get you moving. The rarer it is, the deeper you dive, and every dive adds watts to your score. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion. We also make <a href="https://dj7969.github.io/banger/">Banger</a>, where you guess the song.</p>`);
   $('crate').onclick = collection; $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0); countdown();
 }
@@ -101,15 +101,21 @@ function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
   const id = g.set[g.i]; save('lost',[...(o ? [] : [id]),...load('lost',[]).filter(x => x!==id)].slice(0,40));
   const last = g.res[g.res.length-1]; if (last.t) { crate[last.a] = Math.max(last.t,crate[last.a]||0); save('crate',crate); }
   if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res,miss:g.miss,beat:g.beat}; save('hist',hist); } }
-  save('cur',g); Beat.hit(o?o.tier:0); const got = unlock().map(x => x.n); if (got.length) { g.got = [...(g.got||[]),...got]; last.u = got; save('cur',g); } reveal(true); }
+  save('cur',g); if (!o) Beat.hit(0); const got = unlock().map(x => x.n); if (got.length) { g.got = [...(g.got||[]),...got]; last.u = got; save('cur',g); } reveal(true); }
 const easy = q => { const l = answers(q).filter(o => !o.learned), top = l.filter(o => o.tier<=Math.max(2,l[0] ? l[0].tier : 1)); return top.slice(0,2).map(label); }; // two well-known answers
 function reveal(now){
-  const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); goto(pts(g.res)*10); const row = inRow(g.res), hunt = chase(); heat(row); if (now) burst(r.t);
+  const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); const row = inRow(g.res), hunt = chase(), plunge = now && r.t; heat(row); if (!plunge) { gauge(pts(g.res)*10); Beat.depth(pts(g.res)*10); if (now) burst(0); }
   const deep = answers(q).filter(o => o.tier>=5 && label(o)!==r.a), pick = deep[(g.i*7+g.t0)%deep.length];
   show(`<div class="top">${dots()}<b>${fmt(pts(g.res))} pts</b></div><div class="tier ${now?'pop':''}" style="--c:${col(r.t)};--fg:${fg(r.t)}"><div class="big">${T?T.n:r.late?"Time's up":'Passed'}</div><p>${T?`+${T.p} points, ${fmt(T.p*10)} more watts`:'No points'}</p></div>${r.n||row>1||r.u?`<p class="tags">${r.u?`<b class="new">Unlocked: ${r.u.join(', ')}</b>`:''}${row>1?`<b>${row===7?'All seven':row+' in a row'}</b>`:''}${r.n?'<b>New in your crate</b>':''}</p>`:''}
   ${T?`<p><b>${esc(r.a)}</b><br>${T.d}</p>${r.d==null?'':`<div class="meter"><div class="lv">${LEVEL_AT.map((x,i) => `<i style="--c:${TIERS[i+1].c};flex:${(LEVEL_AT[i+1]||100)-x}"></i>`).join('')}<s style="left:${r.d}%"></s></div><p class="small">Depth ${r.d} of 100${r.f?`. ${esc(r.f)}`:''}${r.t<6&&LEVEL_AT[r.t]-r.d<=6?`. <b>So close: ${LEVEL_AT[r.t]-r.d} from ${TIERS[r.t+1].n}.</b>`:''}</p></div>`}`:''}${r.t?'':`<p class="small">You could have said <b>${esc(easy(q).join(' or '))}</b>.</p>`}${pick&&r.t<6?`<p class="small">Would have gone further: ${esc(label(pick))}</p>`:''}
   ${hunt?`<p class="small"><b>${hunt}</b></p>`:''}<div class="row stick"><button class="btn" id="nx">${g.over?'See your result':'Next prompt'}</button></div>`);
-  $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; $('nx').focus({preventScroll:true});
+  $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; if (plunge) dive(r); else $('nx').focus({preventScroll:true});
+}
+// The card steps aside while the fader dives to the level this answer earned. A tap skips ahead
+function dive(r){
+  const btn = $('nx'), name = $('lvl'), skip = () => Board.skip(); card.classList.add('diving'); Beat.dive(); setTimeout(() => { if (card.classList.contains('diving')) document.addEventListener('pointerdown',skip); },250); gauge(pts(g.res)*10);
+  Board.dive(r.d==null ? BANK_DEPTH[r.t] : r.d, r.t, t => { name.textContent = TIERS[t].n; name.style.setProperty('--c',TIERS[t].c); name.className = ''; void name.offsetWidth; name.className = 'on'; Beat.pass(t); },
+    left => { document.removeEventListener('pointerdown',skip); name.className = ''; card.classList.remove('diving'); Beat.depth(pts(g.res)*10); if (left || !btn.isConnected) return; Beat.hit(r.t); burst(r.t); btn.focus({preventScroll:true}); });
 }
 const rank = p => p>=600?'Living legend':p>=480?'Selector':p>=350?'Crate digger':p>=220?'Resident DJ':p>=100?'Warm-up act':'Stuck at the door';
 const share = x => `Afters ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700${location.protocol==='https:'&&!/claude/.test(location.hostname)?'\n'+location.origin+location.pathname:''}`;
@@ -143,7 +149,7 @@ const sndUI = () => { $('snd').textContent = Beat.on?'Music on':'Music off'; $('
 Beat.set(load('snd',true)); sndUI();
 $('snd').onclick = () => { Beat.set(!Beat.on); save('snd',Beat.on); sndUI(); };
 $('home').onclick = home;
-addEventListener('resize',() => { fit(); sink(shown); });
+addEventListener('resize',() => { fit(); });
 // A dive left over from an earlier day is dropped; a live one waits behind "Resume".
 if (g && (!Array.isArray(g.set) || g.set.some(id => !BYID[id]) || (g.day && g.day!==dayNo()) || g.over)) g = null;
 save('crate',crate); unlock(); addEventListener('hashchange',challenge); if (!challenge()) home();

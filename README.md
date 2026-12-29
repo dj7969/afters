@@ -2,7 +2,7 @@
 
 **[Play Afters](https://dj7969.github.io/krillionhouse/)**
 
-A free daily house music game: seven prompts, 25 seconds each, and the rarer your answer the further you ride a giant DJ board.
+A free daily house music game: seven prompts, 25 seconds each, and the rarer your answer the deeper you dive down an endless DJ board.
 
 Play it by opening `index.html`. There is nothing to build or install.
 

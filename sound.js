@@ -24,5 +24,7 @@ const Beat = (() => {
   document.addEventListener('visibilitychange',sync);
   return { set(v){ on = v; try { sync(); } catch(e) { on = false; } }, get on(){ return on; }, run(v){ playing = v; try { sync(); } catch(e) {} }, depth(d){ depth = d; },
     tension(v){ if (ac) lp.frequency.setTargetAtTime(v?500:9000,ac.currentTime,v?1.2:.05); },
+    dive(){ if (!on||!ac) return; const t = ac.currentTime+.02, s = ac.createBufferSource(), b = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = .8; b.frequency.setValueAtTime(300,t); b.frequency.exponentialRampToValueAtTime(3200,t+.5); b.frequency.exponentialRampToValueAtTime(260,t+2.2); v.gain.setValueAtTime(.001,t); v.gain.exponentialRampToValueAtTime(.2,t+.35); v.gain.exponentialRampToValueAtTime(.001,t+2.2); s.connect(b).connect(v).connect(out); s.start(t); s.stop(t+2.3); }, // the rush of a dive
+    pass(tier){ if (on&&ac) osc('triangle',hz(62+tier*3),ac.currentTime+.01,.22,.16); },
     hit(tier){ if (!on||!ac) return; const t = ac.currentTime+.02; if (!tier) return void osc('sawtooth',90,t,.4,.3,500); for (let i=0;i<=tier;i++) osc('triangle',hz(69+[0,3,7,10,12,15,19][i]),t+i*.07,.35,.2); } };
 })();

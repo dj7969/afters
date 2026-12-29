@@ -13,6 +13,9 @@ header{position:fixed;z-index:3;inset:0 0 auto;display:flex;justify-content:spac
 #gauge{border:1px solid #ffffff24;background:#1a1338e6;border-radius:22px;padding:8px 16px;font-size:17px;white-space:nowrap}
 #gauge b{font:700 16px Unbounded,sans-serif;font-variant-numeric:tabular-nums}
 main{position:fixed;z-index:2;left:50%;transform:translateX(-50%);top:var(--top);width:min(620px,calc(100vw - 24px));max-height:calc(100% - var(--top) - 12px);overflow:auto;background:var(--paper);border-radius:20px;border:1px solid #8f7bff3d;padding:22px 24px;box-shadow:0 -14px 50px #7a4dff40,0 20px 50px #000a;outline:0}
+main{transition:opacity .28s,translate .38s cubic-bezier(.2,.9,.3,1)}main.diving{opacity:0;translate:0 60px;pointer-events:none}
+#lvl{position:absolute;left:0;right:0;top:66%;margin:0;padding:0 16px;text-align:center;font:700 clamp(30px,9vw,60px)/1.1 Unbounded,sans-serif;letter-spacing:-.03em;color:#fff;text-shadow:0 0 22px var(--c),0 0 60px var(--c);opacity:0;transition:opacity .25s}#lvl.on{opacity:1;animation:lvl .34s cubic-bezier(.2,1.5,.4,1)}
+@keyframes lvl{from{transform:scale(1.5);opacity:0}}
 main.tall{top:72px;max-height:calc(100% - 84px)}
 h1,h2,.big{font-family:Unbounded,sans-serif;font-weight:700;line-height:1.08;margin:0}
 h1{font-size:clamp(30px,7.4vw,44px);letter-spacing:-.03em}

@@ -21,14 +21,14 @@ const owns = (g, r) => { const [have,need] = g.at(r); return have>=need; };
 const dress = ids => Board.light((GEAR.find(g => g.id===ids[ids.length-1])||{}).light);
 
 // ---- Lights. Answers in a row bring the room up, a miss takes it back down. One soft burst per big answer, never a strobe.
-document.body.insertAdjacentHTML('afterbegin',`<div id="lights" aria-hidden="true">${'<u></u>'.repeat(4)}<b></b><div id="bits"></div></div>`);
+document.body.insertAdjacentHTML('afterbegin',`<div id="lights" aria-hidden="true">${'<u></u>'.repeat(4)}<b></b><div id="bits"></div><p id="lvl"></p></div>`);
 const heat = n => { document.documentElement.dataset.heat = Math.min(4,n); Board.heat(Math.min(4,n)); };
 function burst(tier){
-  const b = document.querySelector('#lights b'), box = document.getElementById('bits'); b.className = ''; box.innerHTML = ''; void b.offsetWidth; Board.hit(tier);
+  const b = document.querySelector('#lights b'), box = document.getElementById('bits'); b.className = ''; box.innerHTML = ''; void b.offsetWidth; if (!tier) Board.miss();
   if (navigator.vibrate) navigator.vibrate(!tier ? 60 : tier===6 ? [40,40,40,40,140] : 20);
   if (!tier || tier<4) return; b.style.setProperty('--c',TIERS[tier].c); b.className = 'go';
   const cs = ['#6f8cff','#a45cff','#ff4fa3','#7be9ff','#ffffff','#d44bff'];
-  box.innerHTML = Array.from({length:[0,0,0,0,14,30,60][tier]},(_,i) => { const a = i*2.4, d = 90+(i*53)%190; return `<i style="--x:${Math.round(Math.cos(a)*d*1.2)}px;--y:${Math.round(Math.sin(a)*d*.7-60)}px;--r:${(i*97)%720}deg;background:${cs[i%6]};animation-delay:${.5+(i%5)*.03}s;${i%3?'':'border-radius:50%'}"></i>`; }).join('');
+  box.innerHTML = Array.from({length:[0,0,0,0,14,30,60][tier]},(_,i) => { const a = i*2.4, d = 90+(i*53)%190; return `<i style="--x:${Math.round(Math.cos(a)*d*1.2)}px;--y:${Math.round(Math.sin(a)*d*.7-60)}px;--r:${(i*97)%720}deg;background:${cs[i%6]};animation-delay:${(i%5)*.03}s;${i%3?'':'border-radius:50%'}"></i>`; }).join('');
 }
 
 // ---- The share picture. Shows the score and the colours, never the prompts or answers.
@@ -36,10 +36,10 @@ async function poster({watts, points, rank, tag, tiers}){
   const W = 1080, H = 1350, c = document.createElement('canvas'), x = c.getContext('2d'), soft = '#b9aeea'; c.width = W; c.height = H;
   try { await Promise.all([document.fonts.load('700 100px Unbounded'),document.fonts.load('700 40px "Familjen Grotesk"')]); } catch(e) {}
   const big = (s,t,X,Y,m) => { x.font = `700 ${s}px Unbounded,sans-serif`; x.fillText(t,X,Y,m); }, txt = (s,t,X,Y,m) => { x.font = `700 ${s}px "Familjen Grotesk",sans-serif`; x.fillText(t,X,Y,m); };
-  const d = Math.max(3,points*10/50); x.save(); Board.paint(x,W,H,{d,c:d,t:.02,top:760,horizon:105,heat:4,speed:0,light:Board.light_,bare:true}); x.restore(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  x.save(); Board.paint(x,W,H,{d:1008,c:1008,t:.02,S:2.9,hz:400,heat:4,speed:0,light:Board.light_}); x.restore(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   const veil = x.createLinearGradient(0,690,0,900); veil.addColorStop(0,'#0d082400'); veil.addColorStop(1,'#0d0824f2'); x.fillStyle = veil; x.fillRect(0,690,W,H-690);
   x.textAlign = 'center'; x.fillStyle = '#fff'; big(120,'Afters',540,170,W-100); big(132,`${watts} W`,540,960,W-140); x.fillStyle = soft; txt(46,`${rank}, ${points} of 700`,540,1030,W-200);
   tiers.forEach((t,i) => { const X = 540+(i-3)*122; x.fillStyle = t ? TIERS[t].c : '#3a3166'; x.beginPath(); x.arc(X,1118,48,0,7); x.fill(); x.fillStyle = '#0d0824'; x.beginPath(); x.arc(X,1118,9,0,7); x.fill(); });
-  x.fillStyle = '#fff'; txt(40,tag+'. Can you ride further?',540,1238,W-200); x.fillStyle = soft; txt(30,(location.host+location.pathname).replace(/\/(index\.html)?$/,''),540,1290,W-200);
+  x.fillStyle = '#fff'; txt(40,tag+'. Can you go deeper?',540,1238,W-200); x.fillStyle = soft; txt(30,(location.host+location.pathname).replace(/\/(index\.html)?$/,''),540,1290,W-200);
   return new Promise(done => c.toBlob(done,'image/png'));
 }
