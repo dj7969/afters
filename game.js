@@ -6,7 +6,7 @@ const save = (k,v) => { try { localStorage.setItem('dh.'+k,JSON.stringify(v)); }
 for (const t of load('learned2',[])) learn(t); // answers this player taught the game earlier
 let hist = load('hist',{}), g = load('cur',null), raf = 0, shown = 0;
 const fmt = n => n.toLocaleString('en-US'), pts = r => r.reduce((s,x) => s+(x.t?TIERS[x.t].p:0),0);
-const fg = t => t===4||t>=5||!t ? '#fff' : '#2a0f1c', col = t => t ? TIERS[t].c : '#2a0f1c';
+const fg = t => t===4||t>=5||!t ? '#fff' : '#0d0a1f', col = t => t ? TIERS[t].c : '#4a4278';
 const label = o => o.by ? `${o.name} by ${o.by}` : o.name;
 const show = (html,tall) => { cancelAnimationFrame(raf); card.className = tall?'tall':''; card.innerHTML = html; card.scrollTop = 0; };
 function gauge(m,vis=true){ $('gauge').hidden = !vis; const from = shown, t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; shown = m;
@@ -15,9 +15,9 @@ function goto(m,vis){ sink(m); gauge(m,vis); Beat.depth(m); }
 // What the player has collected
 const crate = load('crate',null) || Object.fromEntries(Object.values(hist).flatMap(h => h.res).filter(r => r.t).map(r => [r.a,r.t])); // first visit since the crate arrived: fill it from past daily sets
 const record = () => { const v = Object.values(crate), days = Object.keys(hist).map(Number); return {a:v.length, m:v.filter(t => t===6).length, s:streaks(days,dayNo()).max, b:Math.max(0,...days.map(d => pts(hist[d].res)))}; };
-let wear = load('wear',null), owned = load('owned',[]);
+let wear = load('wear',null)?.slice(-1) ?? null, owned = load('owned',[]);
 function unlock(){ const r = record(), fresh = GEAR.filter(x => owns(x,r) && !owned.includes(x.id)); wear = wear||[]; for (const x of fresh) { owned.push(x.id); put(x,true); } if (fresh.length) { save('owned',owned); save('wear',wear); } dress(wear); return fresh; }
-function put(x,on){ wear = wear.filter(i => i!==x.id && !(on && x.slot && GEAR.find(q => q.id===i).slot===x.slot)); if (on) wear.push(x.id); }
+function put(x,on){ wear = on ? [x.id] : wear.filter(i => i!==x.id); }
 const inRow = r => { let n = 0; while (n<r.length && r[r.length-1-n].t) n++; return n; };
 const others = () => Math.max(0,...Object.keys(hist).filter(d => +d!==g.day).map(d => pts(hist[d].res)));
 function chase(){ const p = pts(g.res), left = (7-g.res.length)*100, to = (g.beat!=null) ? g.beat : g.day ? others() : 0; if (!to || !left) return ''; const need = to-p+1, who = (g.beat!=null) ? 'to beat your friend' : 'for a new best';
@@ -37,12 +37,12 @@ function home(){
   $('crate').onclick = collection; $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0); countdown();
 }
-const crateLine = () => { const r = record(), next = GEAR.filter(x => !owns(x,r)).map(x => [x,x.at(r)]).sort((a,b) => b[1][0]/b[1][1]-a[1][0]/a[1][1])[0]; return `${fmt(r.a)} ${r.a===1?'answer':'answers'} collected${next?`. Next: ${next[0].n.toLowerCase()} for your mole`:''}`; };
+const crateLine = () => { const r = record(), next = GEAR.filter(x => !owns(x,r)).map(x => [x,x.at(r)]).sort((a,b) => b[1][0]/b[1][1]-a[1][0]/a[1][1])[0]; return `${fmt(r.a)} ${r.a===1?'answer':'answers'} collected${next?`. Next: ${next[0].n} light`:''}`; };
 function collection(){
   const r = record(), s = stats(), all = Object.values(POOL).reduce((n,l) => n+l.length,0), top = Object.entries(crate).filter(([,t]) => t>=4).reverse().sort((a,b) => b[1]-a[1]).slice(0,30), counts = TIERS.map((t,i) => t && [t,Object.values(crate).filter(v => v===i).length]).filter(Boolean).reverse(), most = Math.max(1,...counts.map(c => c[1])); unlock(); goto(0,false);
   show(`<p class="small">Every correct answer you give is kept here</p><h1>Your crate</h1><p><b>${fmt(r.a)}</b> of about ${fmt(Math.floor(all/100)*100)} answers found</p>
   <ul class="tiers counts">${counts.map(([t,n]) => `<li style="--c:${t.c};--w:${Math.round(n/most*100)}%"><b>${t.n}</b><i></i><span>${fmt(n)}</span></li>`).join('')}</ul>
-  <h2 class="sub">Your mole's gear</h2><div class="gear">${GEAR.map(x => { const own = owns(x,r), [h,n] = x.at(r), on = wear.includes(x.id); return `<button data-g="${x.id}" ${own?`aria-pressed="${on}"`:'disabled'}><svg viewBox="-4 4 132 122" aria-hidden="true"><path d="M34 116 Q30 58 62 52 Q94 58 90 116Z" fill="#5a4152"/><ellipse cx="62" cy="98" rx="17" ry="17" fill="#8d6f80"/><ellipse cx="62" cy="75" rx="13" ry="9" fill="#e7b3b0"/><ellipse cx="62" cy="70" rx="6.5" ry="5" fill="#ef6a7d"/><circle cx="50" cy="65" r="3" fill="#2a0f1c"/><circle cx="74" cy="65" r="3" fill="#2a0f1c"/>${x.svg}</svg><b>${x.n}</b><small>${own?(on?'Wearing it':'Tap to wear'):`${x.how}, ${fmt(Math.min(h,n))} so far`}</small></button>`; }).join('')}</div>
+  <h2 class="sub">Fader lights</h2><div class="gear">${GEAR.map(x => { const own = owns(x,r), [h,n] = x.at(r), on = wear.includes(x.id); return `<button data-g="${x.id}" ${own?`aria-pressed="${on}"`:'disabled'}><i style="--g:${x.c}"></i><b>${x.n}</b><small>${own?(on?'On now':'Tap to use'):`${x.how}, ${fmt(Math.min(h,n))} so far`}</small></button>`; }).join('')}</div>
   ${s.n?streakBox(s.k):''}${top.length?`<h2 class="sub">Rarest finds</h2><div class="list">${top.map(([a,t]) => `<div style="--c:${col(t)}"><b>${esc(a)}</b><br>${TIERS[t].n}</div>`).join('')}</div>`:''}<div class="row"><button class="btn" id="hm">Home</button></div>`,true);
   $('hm').onclick = home; card.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const x = GEAR.find(q => q.id===b.dataset.g), y = card.scrollTop; put(x,!wear.includes(x.id)); save('wear',wear); dress(wear); collection(); card.scrollTop = y; card.querySelector(`[data-g="${x.id}"]`).focus({preventScroll:true}); });
 }
@@ -117,7 +117,7 @@ const verdict = (x,p) => x.beat==null ? '' : p>x.beat ? `You beat your friend by
 function results(x){
   const p = pts(x.res), s = stats(), web = location.protocol==='https:'&&!/claude/.test(location.hostname)||location.hostname==='localhost', old = x.day ? Math.max(0,...Object.keys(hist).filter(d => +d!==x.day).map(d => pts(hist[d].res))) : 0, tags = [x.day&&old&&p>old&&'New best', ...(x.got||[]).map(n => 'Unlocked: '+n)].filter(Boolean), nw = x.res.filter(r => r.n).length; goto(p*10); heat(0);
   show(`<p class="small">${x.day?'Daily set #'+x.day:x.beat!=null?'Challenge':'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p>${tags.length?`<p class="tags">${tags.map(t => `<b class="new">${t}</b>`).join('')}</p>`:''}${x.beat==null?'':`<p><b>${verdict(x,p)}</b></p>`}<div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
-  <div class="row">${web?`${x.beat!=null?'<button class="btn" id="reply">Send your score back</button>':''}<button class="btn ${x.beat!=null?'alt':''}" id="duel">Challenge ${x.beat!=null?'someone else':'a friend'}</button>`:''}<button class="btn ${web?'alt':''}" id="pic">Share picture</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
+  <div class="row">${web?`${x.beat!=null?'<button class="btn" id="reply">Send your score back</button>':''}<button class="btn ${x.beat!=null?'alt':''}" id="duel">Challenge ${x.beat!=null?'someone else':'a friend'}</button>`:''}<button class="btn ${web?'alt':''}" id="pic">Share picture</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Practice again'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
   ${x.day&&x.day===s.k.last?streakBox(s.k,true):''}<button id="crate" class="strip"><span><b>${nw?`${nw} new in your crate`:'Your crate'}</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button>${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>${x.day<dayNo()?FRESH:''}`:''}
   ${x.miss&&x.miss.length?`<div class="miss"><b>Answers we didn't have</b><p>${x.miss.map(m => esc(m.a)).join(', ')}</p><a class="btn alt" href="${esc(reportURL(x.miss))}" target="_blank" rel="noopener">Report them on GitHub</a><p class="small">Think we got it wrong? Reports are public and need a free GitHub account.</p></div>`:''}
   <h2 style="font-size:22px;margin:18px 0 8px">What you could have said</h2>

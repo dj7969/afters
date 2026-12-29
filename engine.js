@@ -1,11 +1,11 @@
 // Parsing, matching and prompt definitions. No DOM here.
 const TIERS = [null,
-  {n:'Radio Edit', p:10, c:'#d8cfc0', e:'⬜', d:'Everyone says it.'},
-  {n:'Too Clever', p:15, c:'#f6c62d', e:'🟨', d:'You felt clever. So did everybody else.'},
-  {n:'Floor Filler', p:30, c:'#f2892b', e:'🟧', d:'Solid. Plays every Friday.'},
-  {n:'Rare', p:60, c:'#e5402c', e:'🟥', d:'You had to flip through a few boxes.'},
-  {n:'Deep Cut', p:85, c:'#c02c73', e:'🟪', d:'Heads will turn and ask for the ID.'},
-  {n:'One in a Million', p:100, c:'#2743c9', e:'🟦', d:'One copy exists and you brought it.'}];
+  {n:'Radio Edit', p:10, c:'#8c93c9', e:'⬜', d:'Everyone says it.'},
+  {n:'Too Clever', p:15, c:'#4a8dff', e:'🟦', d:'You felt clever. So did everybody else.'},
+  {n:'Floor Filler', p:30, c:'#22c7e6', e:'🟩', d:'Solid. Plays every Friday.'},
+  {n:'Rare', p:60, c:'#7a4dff', e:'🟪', d:'You had to flip through a few boxes.'},
+  {n:'Deep Cut', p:85, c:'#b32de8', e:'🟥', d:'Heads will turn and ask for the ID.'},
+  {n:'One in a Million', p:100, c:'#dd2580', e:'💎', d:'One copy exists and you brought it.'}];
 const words = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .replace(/ø/g,'o').replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/ß/g,'ss').replace(/[&+]/g,' and ').replace(/\$/g,'s').replace(/['’‘.`"“”]/g,'')
   .replace(/[^a-z0-9]+/g,' ').trim().replace(/^the /,'');
