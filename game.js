@@ -31,7 +31,7 @@ const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--
 function home(){
   Beat.run(false); Beat.tension(false); goto(0,false); heat(0);
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
-  show(`<h1>Afters</h1><p>${s.n&&!done?`Your best set is <b>${fmt(s.best*10)} W</b>. Beat it today.`:'Seven house music prompts, 25 seconds each. The rarer your answer, the deeper you dive.'}</p>
+  show(`<h1>Afters</h1><p>${s.n&&!done?`Your best set is <b>${fmt(s.best*10)} W</b>. Beat it today.`:'The daily house music Krillion. Seven prompts, 25 seconds each. The rarer your answer, the deeper you dive.'}</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day||held()?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div><p class="small" id="cd"></p>
   ${s.n?streakBox(s.k):''}<button id="crate" class="strip"><span><b>Your crate</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button><details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely get you moving. The rarer it is, the deeper you dive, and every dive adds watts to your score. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion. We also make <a href="https://dj7969.github.io/banger/">Banger</a>, where you guess the song.</p>`);
   $('crate').onclick = collection; $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
@@ -94,7 +94,7 @@ function ask(){
   $('pass').onclick = () => finish(null,'');
 }
 function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m => m.p===g.set[g.i] && m.a===v)) g.miss.push({p:g.set[g.i],a:v.replace(/\s+/g,' ')}); save('cur',g); }
-const REPO = 'https://github.com/dj7969/krillionhouse';
+const REPO = 'https://github.com/dj7969/afters';
 const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Afters answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
   g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||'',n:crate[label(o)]?0:1} : {t:0,a:typed,late:!!late}); g.next = true;

@@ -1,6 +1,6 @@
 # Afters
 
-**[Play Afters](https://dj7969.github.io/krillionhouse/)**
+**[Play Afters](https://dj7969.github.io/afters/)**
 
 A free daily house music game: seven prompts, 25 seconds each, and the rarer your answer the deeper you dive down an endless DJ board.
 

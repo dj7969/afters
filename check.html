@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Afters answer check</title>
 <style>body{font:15px/1.4 system-ui,sans-serif;margin:16px;max-width:700px;background:#0d0920;color:#f3f0ff}h1{font-size:22px;margin:0 0 6px}nav a{display:inline-block;background:#251d4b;color:#f3f0ff;border-radius:20px;padding:10px 16px;margin:4px 4px 4px 0;text-decoration:none;font-weight:700}nav a[aria-current]{background:#7a4dff}p{margin:4px 0;overflow-wrap:anywhere}#s{font-weight:700;margin:12px 0}</style></head><body>
 <h1>Answer check</h1><p>Looks up each answer on Deezer and lists any it can't find.</p><nav id="n"></nav><p id="s"></p><div id="o"></div>
-<script src="data.js?v=20"></script><script src="community.js?v=20"></script><script src="engine.js?v=20"></script><script src="lookup.js?v=20"></script><script>
+<script src="data.js?v=21"></script><script src="community.js?v=21"></script><script src="engine.js?v=21"></script><script src="lookup.js?v=21"></script><script>
 { const $ = i => document.getElementById(i), y = (a,b) => POOL.tracks.filter(o => o.years[0]>=a && o.years[0]<=b);
 const SETS = {new:['Songs 2023 on',() => y(2023,2100)],s2020:['2020 to 2022',() => y(2020,2022)],s2015:['2015 to 2019',() => y(2015,2019)],s2010:['2010 to 2014',() => y(2010,2014)],s2000:['2000s',() => y(2000,2009)],'old':['80s and 90s',() => y(0,1999)],'artists':['New artists',() => POOL.artists.filter(o => o.tags.includes('n'))],'classic':['Older artists',() => POOL.artists.filter(o => !o.tags.includes('n'))]};
 const key = Object.hasOwn(SETS,location.hash.slice(1)) ? location.hash.slice(1) : '';
