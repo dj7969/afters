@@ -22,10 +22,10 @@ function home(){
   Beat.run(false); Beat.tension(false); goto(0,false);
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
   show(`<h1>Afters</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
-  <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div>
+  <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div><p class="small" id="cd"></p>
   ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
   $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
-  $('free').onclick = () => mid&&!g.day ? resume() : start(0);
+  $('free').onclick = () => mid&&!g.day ? resume() : start(0); countdown();
 }
 function start(day){ warm(); g = {day, set: day?daily(day):randomSet(), i:0, res:[]}; open(); }
 function open(){ g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
@@ -80,16 +80,21 @@ function results(x){
   const p = pts(x.res), s = stats(); goto(p*10);
   show(`<p class="small">${x.day?'Daily set #'+x.day:'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p><div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
   <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
-  ${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>`:''}
+  ${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>${x.day<dayNo()?FRESH:''}`:''}
   ${x.miss&&x.miss.length?`<div class="miss"><b>Answers we didn't have</b><p>${x.miss.map(m => esc(m.a)).join(', ')}</p><a class="btn alt" href="${esc(reportURL(x.miss))}" target="_blank" rel="noopener">Report them on GitHub</a><p class="small">Think we got it wrong? Reports are public and need a free GitHub account.</p></div>`:''}
   <h2 style="font-size:22px;margin:18px 0 8px">What you could have said</h2>
   ${x.set.map((id,i) => { const q = BYID[id], r = x.res[i]; return `<details style="--c:${col(r.t)}"><summary><span class="sw"></span><span class="rec">${esc(q.text)}<small>${r.t?`${esc(r.a)}, ${TIERS[r.t].p} points`:'No score'}</small></span></summary><div class="list">${[6,5,4,3,2,1].map(t => { const l = answers(q).filter(o => o.tier===t); return l.length?`<div style="--c:${col(t)}"><b>${TIERS[t].n}, ${TIERS[t].p}</b><br>${l.map(o => esc(label(o))).join('; ')}</div>`:''; }).join('')}</div></details>`; }).join('')}`,true);
   $('again').onclick = () => start(0); $('hm').onclick = home;
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(share(x)); $('cp').textContent = 'Copied'; } catch(e) { $('cpx').innerHTML = '<textarea id="copybox" readonly aria-label="Your result, ready to copy"></textarea>'; $('copybox').value = share(x); $('copybox').select(); } };
-  if (x.day) countdown();
+  if (x.day) { fresh(); countdown(); }
 }
+const FRESH = '<div class="row"><button class="btn" id="fresh">Play the new daily set</button></div>', fresh = () => { if ($('fresh')) $('fresh').onclick = () => hist[dayNo()] ? home() : start(dayNo()); };
 function countdown(){ const e = $('cd'); if (!e) return; const n = new Date(), m = new Date(n.getFullYear(),n.getMonth(),n.getDate()+1), s = Math.max(0,Math.floor((m-n)/1000)), z = v => String(v).padStart(2,'0');
-  e.textContent = `Next set in ${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)}`; setTimeout(() => e.isConnected && countdown(),1000); }
+  e.textContent = `New questions in ${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)}`; }
+// At midnight where the player is, an open page moves on to the new questions by itself. A set in progress is left alone.
+let today = dayNo();
+function tick(){ if (document.hidden) return; countdown(); if (today===dayNo()) return; today = dayNo(); if ($('go')) home(); else if ($('cd') && !$('fresh')) { $('cd').insertAdjacentHTML('afterend',FRESH); fresh(); } }
+setInterval(tick,1000); document.addEventListener('visibilitychange',tick);
 const nav = () => { $('home').textContent = $('ans')||$('nx') ? 'Exit' : 'Home'; };
 new MutationObserver(nav).observe(card,{childList:true});
 const sndUI = () => { $('snd').textContent = Beat.on?'Music on':'Music off'; $('snd').setAttribute('aria-pressed',Beat.on); };
