@@ -44,7 +44,7 @@ document.getElementById('rider').innerHTML = `<svg viewBox="0 0 140 170" width="
 <g transform="translate(8 14)"><g class="bob"><path d="M34 116 Q30 58 62 52 Q94 58 90 116Z" fill="#5a4152"/><path d="M62 52 Q94 58 90 116 H76 Q82 74 62 52Z" fill="#452e3e"/><ellipse cx="62" cy="98" rx="17" ry="20" fill="#8d6f80"/>
 <ellipse cx="62" cy="75" rx="13" ry="9" fill="#e7b3b0"/><ellipse cx="62" cy="70" rx="6.5" ry="5" fill="#ef6a7d"/>${C(60,68,1.6,'#fff')}${C(50,65,3,dark)}${C(74,65,3,dark)}
 <path d="M34 68 Q34 36 62 36 Q90 36 90 68" fill="none" stroke="${'#e5402c'}" stroke-width="7"/>${R(27,57,13,24,'#e5402c',6)}${R(84,57,13,24,'#b52a1a',6)}
-<path d="M36 88 L22 78 M88 88 L102 76" stroke="#5a4152" stroke-width="11" stroke-linecap="round"/><path d="M16 74 l6 5 M19 69 l5 7 M26 68 l-1 8 M108 71 l-6 6 M104 66 l-3 8 M97 67 l3 7" stroke="#e7b3b0" stroke-width="4" stroke-linecap="round"/></g></g></svg>`;
+<path d="M36 88 L22 78 M88 88 L102 76" stroke="#5a4152" stroke-width="11" stroke-linecap="round"/><path d="M16 74 l6 5 M19 69 l5 7 M26 68 l-1 8 M108 71 l-6 6 M104 66 l-3 8 M97 67 l3 7" stroke="#e7b3b0" stroke-width="4" stroke-linecap="round"/><g id="gear"></g></g></g></svg>`;
 }
 const world = document.getElementById('world'), rider = document.getElementById('rider');
 function fit(){ Z = innerWidth<600 || innerHeight<720 ? .58 : 1; document.documentElement.style.setProperty('--top', Math.round(386*Z)+'px'); rider.style.transform = `scale(${Z}) translate(-70px,184px)`; }

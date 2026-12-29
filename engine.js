@@ -95,7 +95,20 @@ A: [
   P('far','artists','Name a house artist from outside the US and Europe',o=>has('za','ca','au','br','jp','ar','cl','il','cf','ma','co')(o)&&!has('de','fr')(o)),
   P('ns','artists','Name a 2010s or 2020s house act starting with S',fresh(first('s'))),
   P('nord','artists','Name a house artist from Sweden, Norway, Denmark, Finland or Iceland',has('nord')),
-  P('nm','artists','Name a 2010s or 2020s house act starting with M',fresh(first('m')))],
+  P('nm','artists','Name a 2010s or 2020s house act starting with M',fresh(first('m'))),
+  P('nb','artists','Name a 2010s or 2020s house act starting with B',fresh(first('b'))),
+  P('au','artists','Name an Australian house DJ, producer or group',act(has('au'))),
+  P('nc','artists','Name a 2010s or 2020s house act starting with C',fresh(first('c'))),
+  P('nwu','artists','Name a British woman who DJs or produces house',act(both(has('w'),has('uk')))),
+  P('nk','artists','Name a 2010s or 2020s house act starting with K',fresh(first('k'))),
+  P('n2','artists','Name a 2010s or 2020s house act with a two-word name',fresh(o=>words(o.name).split(' ').length===2)),
+  P('nj','artists','Name a 2010s or 2020s house act starting with J',fresh(first('j'))),
+  P('duk','artists','Name a British duo or group that makes house',act(both(has('d'),has('uk')))),
+  P('nli','artists','Name a 2010s or 2020s house act starting with L',fresh(first('l'))),
+  P('can','artists','Name a Canadian house DJ, producer or group',act(has('ca'))),
+  P('ndd','artists','Name a 2010s or 2020s house act starting with D',fresh(first('d'))),
+  P('na1','artists','Name a 2010s or 2020s house act starting with A',fresh(first('a'))),
+  P('nt','artists','Name a 2010s or 2020s house act starting with T',fresh(first('t')))],
 // Modern tracks: 2005 onwards
 T: [
   P('t10','tracks','Name a house track from the 2010s',between(2010,2019)),
@@ -114,19 +127,47 @@ T: [
   P('shm','tracks','Name a track by Swedish House Mafia or one of its members',by(/ (swedish house mafia|axwell|steve angello|ingrosso) /),'Axwell, Steve Angello or Sebastian Ingrosso'),
   P('mfr','tracks','Name a French house track since 2005',both(since(2005),has('fr'))),
   P('mth','tracks','Name a house track since 2005 starting with T',both(since(2005),o=>/^t/i.test(o.name)),'"The" counts'),
-  P('md','tracks','Name a house track since 2005 starting with D',both(since(2005),first('d')))],
+  P('md','tracks','Name a house track since 2005 starting with D',both(since(2005),first('d'))),
+  P('jsum','tracks','Name a John Summit track',by(/ john summit /),'As lead or guest artist'),
+  P('t22','tracks','Name a house track released in 2022 or 2023',between(2022,2023)),
+  P('mnig','tracks','Name a house track since 2005 with "night", "day" or "sun" in the title',both(since(2005),word(/ (night|nights|tonight|day|days|today|sun|sunday|sunrise|sunset|sunshine|midnight) /)),'"Tonight" and "sunrise" count'),
+  P('fish','tracks','Name a FISHER track',by(/ fisher /),'The Losing It one'),
+  P('mb','tracks','Name a house track since 2005 starting with B',both(since(2005),first('b'))),
+  P('dom','tracks','Name a Dom Dolla track',by(/ dom dolla /),'As lead or guest artist'),
+  P('t24','tracks','Name a house track released since 2024',since(2024)),
+  P('kett','tracks','Name a KETTAMA track',by(/ kettama /),'As lead or guest artist'),
+  P('mfee','tracks','Name a house track since 2005 with "feel", "heart" or "body" in the title',both(since(2005),word(/ (feel|feels|feeling|feelings|feelin|heart|hearts|heartless|heartbeat|heartbreak|body|bodies) /)),'"Feeling" counts'),
+  P('guet','tracks','Name a David Guetta track',by(/ david guetta /),'As lead or guest artist'),
+  P('t21','tracks','Name a house track released in 2020 or 2021',between(2020,2021)),
+  P('virj','tracks','Name a Sammy Virji track',by(/ sammy virji /),'As lead or guest artist'),
+  P('mw','tracks','Name a house track since 2005 starting with W',both(since(2005),first('w'))),
+  P('lake','tracks','Name a Chris Lake track',by(/ chris lake /),'As lead or guest artist'),
+  P('m3','tracks','Name a house track since 2010 with a three-word title',both(since(2010),o=>words(o.name.replace(/\s*\([^)]*\)/g,'')).split(' ').length===3)),
+  P('gorg','tracks','Name a Gorgon City track',by(/ gorgon city /),'As lead or guest artist'),
+  P('mup','tracks','Name a house track since 2005 with "up", "down", "on" or "off" in the title',both(since(2005),word(/ (up|down|on|off) /))),
+  P('maup','tracks','Name a Mau P track',by(/ mau p /),'As lead or guest artist'),
+  P('ml','tracks','Name a house track since 2005 starting with L',both(since(2005),first('l'))),
+  P('mbad','tracks','Name a house track since 2005 with "good", "bad", "better" or "right" in the title',both(since(2005),word(/ (good|bad|better|best|right|alright|wrong) /)))],
 X: [
   P('gen','genres','Name a style of house music',()=>true,'Close cousins count'),
   P('cuk','clubs','Name a UK club or club night, past or present',has('uk')),
+  P('luk','labels','Name a UK label that has put out house music',has('uk')),
   P('drm','drums','Name a drum machine',()=>true,'Model name or number'),
   P('lus','labels','Name a US label that has put out house music',has('us')),
   P('fes','fests','Name a festival or event where house DJs play',()=>true),
   P('ibz','clubs','Name an Ibiza club or venue, past or present',has('ib')),
-  P('luk','labels','Name a UK label that has put out house music',has('uk')),
   P('syn','synths','Name a hardware synthesiser',()=>true,'Model name or number'),
   P('cus','clubs','Name a US club or party, past or present',has('us')),
   P('leu','labels','Name a label from mainland Europe that has put out house music',has('eu')),
-  P('ceu','clubs','Name a club in mainland Europe, past or present',o=>has('eu')(o)&&!has('ib')(o),'Not Ibiza')],
+  P('ceu','clubs','Name a club in mainland Europe, past or present',o=>has('eu')(o)&&!has('ib')(o),'Not Ibiza'),
+  P('lab','labels','Name any record label that has put out house music',any),
+  P('clb','clubs','Name any club or club night, anywhere in the world',any,'Past or present'),
+  P('xdan','tracks','Name a house track with "dance", "music" or "party" in the title',word(/ (dance|dancing|dancin|dancer|dancefloor|music|party) /),'Any year. "Dancing" counts'),
+  P('xmov','tracks','Name a house track with "move", "work", "jump" or "shake" in the title',word(/ (move|moves|movin|moving|work|workin|working|jump|jumpin|shake|shakin) /),'Any year'),
+  P('xper','tracks','Name a house track with "girl", "boy", "baby" or "lady" in the title',word(/ (girl|girls|boy|boys|baby|babe|lady|ladies|man|men|woman|women) /),'Any year. "Man" and "woman" count too'),
+  P('xwor','tracks','Name a house track with "world", "life", "time" or "dream" in the title',word(/ (world|life|time|times|dream|dreams|dreaming|dreamer) /),'Any year'),
+  P('xq','tracks','Name a house track with "what", "why", "who", "where" or "how" in the title',word(/ (what|whats|why|who|whos|where|how|when) /),'Any year. "When" counts too'),
+  P('xno','tracks','Name a house track with "no", "not" or "don\'t" in the title',word(/ (no|not|dont|cant|wont|never|nothing) /),'Any year. "Can\'t", "won\'t" and "never" count')],
 // The roots
 C: [
   P('chi','artists','Name a house DJ, producer or group from the Chicago scene',act(has('chi'))),
@@ -137,7 +178,11 @@ C: [
   P('daft','daft','Name a Daft Punk track',()=>true,'Any studio album or single'),
   P('d','artists','Name a duo or group that makes house music',act(has('d'))),
   P('dj','artists','Name a house artist whose stage name begins with "DJ"',o=>/^DJ /.test(o.name)),
-  P('it','artists','Name an Italian house DJ, producer or group',act(has('it')))],
+  P('it','artists','Name an Italian house DJ, producer or group',act(has('it'))),
+  P('t00a','tracks','Name a house track released from 2000 to 2004',between(2000,2004)),
+  P('hug','tracks','Name a house track with a number in it',o=>/\d/.test(o.name)||/ (one|two|three|four|five|six|seven|eight|nine|ten|million) /.test(' '+words(o.name)+' '),'"One" counts'),
+  P('vsi','artists','Name a singer who has been on a house record',has('v')),
+  P('t95','tracks','Name a house track released from 1995 to 1999',between(1995,1999))],
 // Not drawn any more, kept so older saved results still open
 OLD: [
   P('w','artists','Name a woman who DJs or produces house',act(has('w'))),
@@ -173,8 +218,8 @@ const EPOCH = Date.UTC(2026,11,28);
 const dayNo = (d = new Date()) => Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-EPOCH)/864e5)+1;
 // Five of the seven prompts look at 2005 onwards, one is general, one alternates between the roots and general.
 function daily(n){
-  const {A,T,X,C} = DECKS, i = n-1, at = (l,k) => l[((k%l.length)+l.length)%l.length].id;
-  return [at(T,i*3), at(A,i*2), at(X,i), at(T,i*3+1), i%2 ? at(X,i+5) : at(C,i/2), at(A,i*2+1), at(T,i*3+2)];
+  const {A,T,X,C} = DECKS, i = n-1, x = i+(i>>1), at = (l,k) => l[((k%l.length)+l.length)%l.length].id;
+  return [at(T,i*3), at(A,i*2), at(X,x), at(T,i*3+1), i%2 ? at(X,x+1) : at(C,i/2), at(A,i*2+1), at(T,i*3+2)];
 }
 function randomSet(){
   const pick = (l,k) => l.map(q => [Math.random(),q.id]).sort((a,b) => a[0]-b[0]).slice(0,k).map(x => x[1]);

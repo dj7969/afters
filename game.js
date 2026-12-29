@@ -12,26 +12,53 @@ const show = (html,tall) => { cancelAnimationFrame(raf); card.className = tall?'
 function gauge(m,vis=true){ $('gauge').hidden = !vis; const from = shown, t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; shown = m;
   const f = t => { const k = still?1:Math.min(1,(t-t0)/1700); $('depth').textContent = fmt(Math.round((from+(m-from)*(1-(1-k)**3))/10)*10); if (k<1 && shown===m) requestAnimationFrame(f); }; f(t0); }
 function goto(m,vis){ sink(m); gauge(m,vis); Beat.depth(m); }
+// What the player has collected
+const crate = load('crate',null) || Object.fromEntries(Object.values(hist).flatMap(h => h.res).filter(r => r.t).map(r => [r.a,r.t])); // first visit since the crate arrived: fill it from past daily sets
+const record = () => { const v = Object.values(crate), days = Object.keys(hist).map(Number); return {a:v.length, m:v.filter(t => t===6).length, s:streaks(days,dayNo()).max, b:Math.max(0,...days.map(d => pts(hist[d].res)))}; };
+let wear = load('wear',null), owned = load('owned',[]);
+function unlock(){ const r = record(), fresh = GEAR.filter(x => owns(x,r) && !owned.includes(x.id)); wear = wear||[]; for (const x of fresh) { owned.push(x.id); put(x,true); } if (fresh.length) { save('owned',owned); save('wear',wear); } dress(wear); return fresh; }
+function put(x,on){ wear = wear.filter(i => i!==x.id && !(on && x.slot && GEAR.find(q => q.id===i).slot===x.slot)); if (on) wear.push(x.id); }
+const inRow = r => { let n = 0; while (n<r.length && r[r.length-1-n].t) n++; return n; };
+const others = () => Math.max(0,...Object.keys(hist).filter(d => +d!==g.day).map(d => pts(hist[d].res)));
+function chase(){ const p = pts(g.res), left = (7-g.res.length)*100, to = (g.beat!=null) ? g.beat : g.day ? others() : 0; if (!to || !left) return ''; const need = to-p+1, who = (g.beat!=null) ? 'to beat your friend' : 'for a new best';
+  return need<=0 ? ((g.beat!=null) ? "You're past your friend. Keep going." : 'New best already. Keep going.') : need<=left ? `${need} more points ${who}.` : ''; }
 const dots = () => `<span class="dots" role="img" aria-label="Prompt ${Math.min(g.i+1,7)} of 7">${g.set.map((_,i) => { const r = g.res[i]; return `<i class="${r&&!r.t?'miss':''} ${!r&&i===g.i?'now':''}" ${r&&r.t?`style="--c:${col(r.t)}"`:''}></i>`; }).join('')}</span>`;
 
-function stats(){ const ds = Object.keys(hist).map(Number).sort((a,b) => a-b), sc = ds.map(d => pts(hist[d].res)); let s = 0, d = dayNo(); if (!hist[d]) d--; while (hist[d]) { s++; d--; }
-  return {n:ds.length, streak:s, best:Math.max(0,...sc), avg:ds.length?Math.round(sc.reduce((a,b)=>a+b)/ds.length):0}; }
+function stats(){ const ds = Object.keys(hist).map(Number).sort((a,b) => a-b), sc = ds.map(d => pts(hist[d].res)); const k = streaks(ds,dayNo());
+  return {n:ds.length, streak:k.n, k, best:Math.max(0,...sc), avg:ds.length?Math.round(sc.reduce((a,b)=>a+b)/ds.length):0}; }
 const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--c:${t.c};--w:${t.p}%"><b>${t.n}</b><i></i><span>${fmt(t.p*10)} W</span></li>`).join('')}</ul>`;
 
 function home(){
-  Beat.run(false); Beat.tension(false); goto(0,false);
+  Beat.run(false); Beat.tension(false); goto(0,false); heat(0);
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
   show(`<h1>Afters</h1><p>Seven house music prompts, 25 seconds each. The rarer your answer, the further you ride.</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div><p class="small" id="cd"></p>
-  ${s.n?`<p class="small">${s.streak} day streak, best ${s.best} of 700, ${s.n} played</p>`:''}<details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
-  $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
+  ${s.n?streakBox(s.k):''}<button id="crate" class="strip"><span><b>Your crate</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button><details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely nudge the fader. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion.</p>`);
+  $('crate').onclick = collection; $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0); countdown();
+}
+const crateLine = () => { const r = record(), next = GEAR.filter(x => !owns(x,r)).map(x => [x,x.at(r)]).sort((a,b) => b[1][0]/b[1][1]-a[1][0]/a[1][1])[0]; return `${fmt(r.a)} ${r.a===1?'answer':'answers'} collected${next?`. Next: ${next[0].n.toLowerCase()} for your mole`:''}`; };
+function collection(){
+  const r = record(), s = stats(), all = Object.values(POOL).reduce((n,l) => n+l.length,0), top = Object.entries(crate).filter(([,t]) => t>=4).reverse().sort((a,b) => b[1]-a[1]).slice(0,30), counts = TIERS.map((t,i) => t && [t,Object.values(crate).filter(v => v===i).length]).filter(Boolean).reverse(), most = Math.max(1,...counts.map(c => c[1])); unlock(); goto(0,false);
+  show(`<p class="small">Every correct answer you give is kept here</p><h1>Your crate</h1><p><b>${fmt(r.a)}</b> of about ${fmt(Math.floor(all/100)*100)} answers found</p>
+  <ul class="tiers counts">${counts.map(([t,n]) => `<li style="--c:${t.c};--w:${Math.round(n/most*100)}%"><b>${t.n}</b><i></i><span>${fmt(n)}</span></li>`).join('')}</ul>
+  <h2 class="sub">Your mole's gear</h2><div class="gear">${GEAR.map(x => { const own = owns(x,r), [h,n] = x.at(r), on = wear.includes(x.id); return `<button data-g="${x.id}" ${own?`aria-pressed="${on}"`:'disabled'}><svg viewBox="-4 4 132 122" aria-hidden="true"><path d="M34 116 Q30 58 62 52 Q94 58 90 116Z" fill="#5a4152"/><ellipse cx="62" cy="98" rx="17" ry="17" fill="#8d6f80"/><ellipse cx="62" cy="75" rx="13" ry="9" fill="#e7b3b0"/><ellipse cx="62" cy="70" rx="6.5" ry="5" fill="#ef6a7d"/><circle cx="50" cy="65" r="3" fill="#2a0f1c"/><circle cx="74" cy="65" r="3" fill="#2a0f1c"/>${x.svg}</svg><b>${x.n}</b><small>${own?(on?'Wearing it':'Tap to wear'):`${x.how}, ${fmt(Math.min(h,n))} so far`}</small></button>`; }).join('')}</div>
+  ${s.n?streakBox(s.k):''}${top.length?`<h2 class="sub">Rarest finds</h2><div class="list">${top.map(([a,t]) => `<div style="--c:${col(t)}"><b>${esc(a)}</b><br>${TIERS[t].n}</div>`).join('')}</div>`:''}<div class="row"><button class="btn" id="hm">Home</button></div>`,true);
+  $('hm').onclick = home; card.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const x = GEAR.find(q => q.id===b.dataset.g), y = card.scrollTop; put(x,!wear.includes(x.id)); save('wear',wear); dress(wear); collection(); card.scrollTop = y; card.querySelector(`[data-g="${x.id}"]`).focus({preventScroll:true}); });
+}
+// A friend's link carries their seven prompts and their score
+function challenge(){
+  const m = /^#v-([\w.]+)-(\d{1,3})$/.exec(location.hash); if (!m) return false; const set = m[1].split('.'), beat = +m[2]; history.replaceState(null,'',location.pathname+location.search);
+  if (set.length!==7 || set.some(id => !Object.hasOwn(BYID,id)) || beat>700) return false;
+  const n = dayNo(), day = set.join()===daily(n).join() && !hist[n] ? n : 0, mid = day && g && !g.over && g.day===day; Beat.run(false); goto(beat*10,false); heat(0);
+  show(`<p class="small">You've been challenged</p><h1>${fmt(beat*10)} W</h1><p>That's how far your friend rode, ${beat} points of 700. You get the same seven prompts.</p><div class="row"><button class="btn" id="take">Take the challenge</button><button class="btn alt" id="hm">Home</button></div>${day?'<p class="small">This is today\'s daily set, so it counts as your go for today.</p>':''}`);
+  $('hm').onclick = home; $('take').onclick = () => { if (mid) { g.beat = beat; save('cur',g); return resume(); } warm(); g = {day, set, beat, i:0, res:[]}; open(); }; return true;
 }
 function start(day){ warm(); g = {day, set: day?daily(day):randomSet(), i:0, res:[]}; open(); }
 function open(){ g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
 function resume(){ warm(); g.next ? reveal() : ask(); }
 function ask(){
-  const q = BYID[g.set[g.i]]; Beat.run(true); goto(pts(g.res)*10);
+  const q = BYID[g.set[g.i]]; Beat.run(true); goto(pts(g.res)*10); heat(inRow(g.res));
   show(`<div class="top">${dots()}<span id="secs" class="read">3</span></div><h2>${esc(q.text)}</h2>${q.hint?`<p class="small">${esc(q.hint)}</p>`:''}
   <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Get ready"><button class="btn" id="send" disabled>Play</button></form>
   <p id="msg" class="small" role="status">Read the prompt</p><button id="pass" class="btn alt" style="min-height:44px;font-size:15px">Pass</button>`);
@@ -63,27 +90,33 @@ function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m =>
 const REPO = 'https://github.com/dj7969/krillionhouse';
 const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Afters answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
 function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
-  g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||''} : {t:0,a:typed,late:!!late}); g.next = true;
-  if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res,miss:g.miss}; save('hist',hist); } }
-  save('cur',g); Beat.hit(o?o.tier:0); reveal(); }
-function reveal(){
-  const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); goto(pts(g.res)*10);
+  g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||'',n:crate[label(o)]?0:1} : {t:0,a:typed,late:!!late}); g.next = true;
+  const last = g.res[g.res.length-1]; if (last.t) { crate[last.a] = Math.max(last.t,crate[last.a]||0); save('crate',crate); }
+  if (g.res.length===7) { g.over = true; if (g.day) { hist[g.day] = {set:g.set,res:g.res,miss:g.miss,beat:g.beat}; save('hist',hist); } }
+  save('cur',g); Beat.hit(o?o.tier:0); const got = unlock().map(x => x.n); if (got.length) { g.got = [...(g.got||[]),...got]; last.u = got; save('cur',g); } reveal(true); }
+function reveal(now){
+  const r = g.res[g.i], q = BYID[g.set[g.i]], T = r.t&&TIERS[r.t]; Beat.run(true); goto(pts(g.res)*10); const row = inRow(g.res), hunt = chase(); heat(row); if (now) burst(r.t);
   const deep = answers(q).filter(o => o.tier>=5 && label(o)!==r.a), pick = deep[(g.i*7+g.t0)%deep.length];
-  show(`<div class="top">${dots()}<b>${fmt(pts(g.res))} pts</b></div><div class="tier" style="--c:${col(r.t)};--fg:${fg(r.t)}"><div class="big">${T?T.n:r.late?"Time's up":'Passed'}</div><p>${T?`+${T.p} points, ${fmt(T.p*10)} more watts`:'No points, the fader stays put'}</p></div>
+  show(`<div class="top">${dots()}<b>${fmt(pts(g.res))} pts</b></div><div class="tier ${now?'pop':''}" style="--c:${col(r.t)};--fg:${fg(r.t)}"><div class="big">${T?T.n:r.late?"Time's up":'Passed'}</div><p>${T?`+${T.p} points, ${fmt(T.p*10)} more watts`:'No points, the fader stays put'}</p></div>${r.n||row>1||r.u?`<p class="tags">${r.u?`<b class="new">Unlocked: ${r.u.join(', ')}</b>`:''}${row>1?`<b>${row===7?'All seven':row+' in a row'}</b>`:''}${r.n?'<b>New in your crate</b>':''}</p>`:''}
   ${T?`<p><b>${esc(r.a)}</b><br>${T.d}</p>${r.d==null?'':`<div class="meter"><div class="lv">${LEVEL_AT.map((x,i) => `<i style="--c:${TIERS[i+1].c};flex:${(LEVEL_AT[i+1]||100)-x}"></i>`).join('')}<s style="left:${r.d}%"></s></div><p class="small">Depth ${r.d} of 100${r.f?`. ${esc(r.f)}`:''}</p></div>`}`:''}${pick&&r.t<6?`<p class="small">Would have gone further: ${esc(label(pick))}</p>`:''}
-  <div class="row"><button class="btn" id="nx">${g.over?'See your result':'Next prompt'}</button></div>`);
+  ${hunt?`<p class="small"><b>${hunt}</b></p>`:''}<div class="row stick"><button class="btn" id="nx">${g.over?'See your result':'Next prompt'}</button></div>`);
   $('nx').onclick = () => { if (g.over) return results(g); g.i++; open(); }; $('nx').focus({preventScroll:true});
 }
 const rank = p => p>=600?'Living legend':p>=480?'Selector':p>=350?'Crate digger':p>=220?'Resident DJ':p>=100?'Warm-up act':'Stuck at the door';
 const share = x => `Afters ${x.day?'#'+x.day:'practice'}\n${x.res.map(r => r.t?TIERS[r.t].e:'⬛').join('')}\n${fmt(pts(x.res)*10)} watts, ${pts(x.res)}/700${location.protocol==='https:'&&!/claude/.test(location.hostname)?'\n'+location.origin+location.pathname:''}`;
+const verdict = (x,p) => x.beat==null ? '' : p>x.beat ? `You beat your friend by ${p-x.beat}.` : p===x.beat ? 'You tied with your friend.' : `Your friend wins by ${x.beat-p}.`;
 function results(x){
-  const p = pts(x.res), s = stats(); goto(p*10);
-  show(`<p class="small">${x.day?'Daily set #'+x.day:'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p><div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
-  <div class="row"><button class="btn" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
-  ${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>${x.day<dayNo()?FRESH:''}`:''}
+  const p = pts(x.res), s = stats(), web = location.protocol==='https:'&&!/claude/.test(location.hostname)||location.hostname==='localhost', old = x.day ? Math.max(0,...Object.keys(hist).filter(d => +d!==x.day).map(d => pts(hist[d].res))) : 0, tags = [x.day&&old&&p>old&&'New best', ...(x.got||[]).map(n => 'Unlocked: '+n)].filter(Boolean), nw = x.res.filter(r => r.n).length; goto(p*10); heat(0);
+  show(`<p class="small">${x.day?'Daily set #'+x.day:x.beat!=null?'Challenge':'Practice set'}</p><h1>${fmt(p*10)} W</h1><p><b>${rank(p)}</b>, ${p} of 700 points</p>${tags.length?`<p class="tags">${tags.map(t => `<b class="new">${t}</b>`).join('')}</p>`:''}${x.beat==null?'':`<p><b>${verdict(x,p)}</b></p>`}<div class="dots" style="margin:14px 0">${x.res.map(r => `<i style="--c:${col(r.t)};width:32px;height:32px"></i>`).join('')}</div>
+  <div class="row">${web?'<button class="btn" id="duel">Challenge a friend</button>':''}<button class="btn ${web?'alt':''}" id="pic">Share picture</button><button class="btn alt" id="cp">Copy result</button><button class="btn alt" id="again">${x.day?'Practice, no limit':'Another practice set'}</button><button class="btn alt" id="hm">Home</button></div><div id="cpx"></div>
+  ${x.day&&x.day===s.k.last?streakBox(s.k,true):''}<button id="crate" class="strip"><span><b>${nw?`${nw} new in your crate`:'Your crate'}</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button>${x.day?`<div class="nums"><div><b>${s.n}</b>played</div><div><b>${s.streak}</b>day streak</div><div><b>${s.best}</b>best</div><div><b>${s.avg}</b>average</div></div><p class="small" id="cd"></p>${x.day<dayNo()?FRESH:''}`:''}
   ${x.miss&&x.miss.length?`<div class="miss"><b>Answers we didn't have</b><p>${x.miss.map(m => esc(m.a)).join(', ')}</p><a class="btn alt" href="${esc(reportURL(x.miss))}" target="_blank" rel="noopener">Report them on GitHub</a><p class="small">Think we got it wrong? Reports are public and need a free GitHub account.</p></div>`:''}
   <h2 style="font-size:22px;margin:18px 0 8px">What you could have said</h2>
   ${x.set.map((id,i) => { const q = BYID[id], r = x.res[i]; return `<details style="--c:${col(r.t)}"><summary><span class="sw"></span><span class="rec">${esc(q.text)}<small>${r.t?`${esc(r.a)}, ${TIERS[r.t].p} points`:'No score'}</small></span></summary><div class="list">${[6,5,4,3,2,1].map(t => { const l = answers(q).filter(o => o.tier===t); return l.length?`<div style="--c:${col(t)}"><b>${TIERS[t].n}, ${TIERS[t].p}</b><br>${l.map(o => esc(label(o))).join('; ')}</div>`:''; }).join('')}</div></details>`; }).join('')}`,true);
+  $('crate').onclick = collection; let file = null; const me = $('pic');
+  poster({watts:fmt(p*10),points:p,rank:rank(p),tag:x.day?'Daily set #'+x.day:x.beat!=null?'Challenge':'Practice set',tiers:x.res.map(r => r.t)}).then(b => { file = b; }).catch(() => {}); // drawn early: a phone only shares straight after a tap
+  me.onclick = async () => { if (!file) { me.textContent = 'One second, try again'; return; } const f = new File([file],'afters.png',{type:'image/png'}); try { if (navigator.canShare && navigator.canShare({files:[f]})) return await navigator.share({files:[f]}); } catch(e) { if (e.name==='AbortError') return; } const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = 'afters.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href),9999); me.textContent = 'Picture saved'; };
+  if ($('duel')) $('duel').onclick = async () => { const url = `${location.origin}${location.pathname}#v-${x.set.join('.')}-${p}`, text = `I rode ${fmt(p*10)} watts on Afters. Same seven prompts, beat that.`; try { if (navigator.share) return await navigator.share({text,url}); await navigator.clipboard.writeText(text+'\n'+url); $('duel').textContent = 'Link copied'; } catch(e) { if (e.name!=='AbortError') { $('cpx').innerHTML = '<textarea id="copybox" readonly aria-label="Your challenge link"></textarea>'; $('copybox').value = text+'\n'+url; $('copybox').select(); } } };
   $('again').onclick = () => start(0); $('hm').onclick = home;
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(share(x)); $('cp').textContent = 'Copied'; } catch(e) { $('cpx').innerHTML = '<textarea id="copybox" readonly aria-label="Your result, ready to copy"></textarea>'; $('copybox').value = share(x); $('copybox').select(); } };
   if (x.day) { fresh(); countdown(); }
@@ -104,5 +137,5 @@ $('home').onclick = home;
 addEventListener('resize',() => { fit(); sink(shown); });
 // A dive left over from an earlier day is dropped; a live one waits behind "Resume".
 if (g && (!Array.isArray(g.set) || g.set.some(id => !BYID[id]) || (g.day && g.day!==dayNo()) || g.over)) g = null;
-home();
+save('crate',crate); unlock(); addEventListener('hashchange',challenge); if (!challenge()) home();
 }
