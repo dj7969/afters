@@ -221,8 +221,9 @@ function daily(n){
   const {A,T,X,C} = DECKS, i = n-1, x = i+(i>>1), at = (l,k) => l[((k%l.length)+l.length)%l.length].id;
   return [at(T,i*3), at(A,i*2), at(X,x), at(T,i*3+1), i%2 ? at(X,x+1) : at(C,i/2), at(A,i*2+1), at(T,i*3+2)];
 }
-function randomSet(){
-  const pick = (l,k) => l.map(q => [Math.random(),q.id]).sort((a,b) => a[0]-b[0]).slice(0,k).map(x => x[1]);
+// skip: prompts to leave out, such as today's daily set and the ones just practised
+function randomSet(skip = []){
+  const pick = (l,k) => l.filter(q => !skip.includes(q.id)).map(q => [Math.random(),q.id]).sort((a,b) => a[0]-b[0]).slice(0,k).map(x => x[1]);
   const [a,b] = pick(DECKS.A,2), [t,u,v] = pick(DECKS.T,3), [x,y] = pick(DECKS.X,2), [c] = pick(DECKS.C,1);
   return [t, a, x, u, Math.random()<.5 ? c : y, b, v];
 }
