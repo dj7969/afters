@@ -47,13 +47,36 @@ function dist(a, b, max){
 }
 const STOP = new Set('house,housemusic,festival,musicfestival,club,nightclub,drummachine,synth,label,records,music,dj,track,song'.split(','));
 const digits = s => s.replace(/\D/g,'');
-// -> {ok:item} | {misfit:item} | {}
-function judge(q, text){
+// Spell check for what players type. Two or three wrong letters pass in a long name, fewer in a short one.
+// Slips people really make (a wrong vowel, c for k, a doubled or silent letter) cost half, so random letters run out of room.
+const ALIKE = ['aeiouy','ckqsxz','dt','mn','fvp','bp','gj'], swap = (a,b) => ALIKE.some(g => g.includes(a) && g.includes(b)) ? .5 : 1, vowels = s => s.replace(/[^aeiouy]/g,'');
+function slips(a,b,most){
+  const extra = (s,i) => s[i-1]===s[i-2] || s[i-1]===s[i] || 'aeiouh'.includes(s[i-1]) ? .5 : 1, add = (x,c) => [x[0]+c,x[1]+1], low = (x,y) => y[0]<x[0] || y[0]===x[0] && y[1]<x[1] ? y : x;
+  let p = [[0,0]], pp, was = 0; for (let j=1;j<=b.length;j++) p.push(add(p[j-1],extra(b,j)));
+  for (let i=1;i<=a.length;i++) { const c = [add(p[0],extra(a,i))]; for (let j=1;j<=b.length;j++) { let m = a[i-1]===b[j-1] ? p[j-1] : add(p[j-1],swap(a[i-1],b[j-1])); m = low(low(m,add(p[j],extra(a,i))),add(c[j-1],extra(b,j))); if (i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) m = low(m,add(pp[j-2],1)); c.push(m); } pp = p; p = c; const least = Math.min(...c.map(x => x[0])); if (least>most && was>most) return [9,9]; was = least; }
+  return p[b.length]; // [cost, letters changed]
+}
+// 0 = same, up to 3 = misspelled, 9 = different
+function near(a,b){
+  if (!a || !b) return 9; if (a===b) return 0; const n = Math.min(a.length,b.length); if (n<4 || digits(a)!==digits(b)) return 9;
+  const [most,max] = n>=12 ? [3,4] : n>=10 ? [3,3] : n>=7 ? [2,3] : n>=5 ? [1,2] : [.5,1]; if (Math.abs(a.length-b.length)>max) return 9; const [cost,letters] = slips(a,b,most); if (n===4 && a.length===b.length && vowels(a)!==vowels(b)) return 9; return cost<=most && letters<=max ? cost : 9;
+}
+// The answer this was meant to be, spelled right, or null when it's already right or like nothing we know.
+// It looks through everything of that kind, not just what fits the prompt, so it gives nothing away.
+function fix(kind, text){
+  const typed = keysFor(kind,text).filter(k => !STOP.has(k)); if (!typed.length) return null; let best = null, low = 9;
+  for (const o of POOL[kind]) for (const [i,l] of [o.keys,o.full||[]].entries()) for (const k of l) for (const t of typed) { if (k===t) return null; if (i && t!==typed[0]) continue; const d = near(t,k); if (d<low) { low = d; best = i ? label(o) : o.name; } }
+  if (best) for (const other in POOL) if (other!==kind) { const ks = keysFor(other,text).filter(k => k.length>2 && !STOP.has(k)); if (POOL[other].some(o => o.keys.some(k => ks.includes(k)))) return null; } // a real name, just not of this kind
+  return best;
+}
+const label = o => o.by ? `${o.name} by ${o.by}` : o.name;
+// -> {ok:item} | {misfit:item} | {}. strict: the player kept their own spelling, so don't guess
+function judge(q, text, strict){
   const ks = keysFor(q.kind, text).filter(k => !STOP.has(k)); if (!ks.length) return {};
   const pool = POOL[q.kind], fits = answers(q), exact = l => l.filter(o => o.full && o.full.includes(ks[0])).concat(l.filter(o => o.keys.includes(ks[0])), l.filter(o => o.keys.some(k => ks.includes(k))));
   let hit = exact(fits)[0]; if (hit) return {ok:hit};
   const miss = exact(pool)[0]; if (miss) return {misfit:miss};
-  let best = 99;
+  let best = 99; if (!strict)
   for (const o of fits) for (const k of o.keys.concat(o.full||[])) for (const t of ks) {
     const max = Math.min(k.length,t.length) >= 9 ? 2 : Math.min(k.length,t.length) >= 5 ? 1 : 0;
     if (!max || digits(k) !== digits(t)) continue;
@@ -167,7 +190,8 @@ X: [
   P('xper','tracks','Name a house track with "girl", "boy", "baby" or "lady" in the title',word(/ (girl|girls|boy|boys|baby|babe|lady|ladies|man|men|woman|women) /),'Any year. "Man" and "woman" count too'),
   P('xwor','tracks','Name a house track with "world", "life", "time" or "dream" in the title',word(/ (world|life|time|times|dream|dreams|dreaming|dreamer) /),'Any year'),
   P('xq','tracks','Name a house track with "what", "why", "who", "where" or "how" in the title',word(/ (what|whats|why|who|whos|where|how|when) /),'Any year. "When" counts too'),
-  P('xno','tracks','Name a house track with "no", "not" or "don\'t" in the title',word(/ (no|not|dont|cant|wont|never|nothing) /),'Any year. "Can\'t", "won\'t" and "never" count')],
+  P('xno','tracks','Name a house track with "no", "not" or "don\'t" in the title',word(/ (no|not|dont|cant|wont|never|nothing) /),'Any year. "Can\'t", "won\'t" and "never" count'),
+  P('ohw','tracks','Name a track by a house one-hit wonder',by(/ (stardust|modjo|spiller|room 5|livin joy|supermen lovers|stonebridge|storm queen|route 94|wamdue project|m a r r s|deee lite|klingande|soulsearcher|bodyrox|michael gray|phats and small|kings of tomorrow|shapeshifters|cece rogers|mason) /),'An act known for one huge song')],
 // The roots
 C: [
   P('chi','artists','Name a house DJ, producer or group from the Chicago scene',act(has('chi'))),

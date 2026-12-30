@@ -7,7 +7,6 @@ for (const t of load('learned2',[])) learn(t); // answers this player taught the
 let hist = load('hist',{}), g = load('cur',null), raf = 0, shown = 0;
 const fmt = n => n.toLocaleString('en-US'), pts = r => r.reduce((s,x) => s+(x.t?TIERS[x.t].p:0),0);
 const fg = t => t===4||t>=5||!t ? '#fff' : '#0d0a1f', col = t => t ? TIERS[t].c : '#4a4278';
-const label = o => o.by ? `${o.name} by ${o.by}` : o.name;
 const show = (html,tall) => { cancelAnimationFrame(raf); card.className = tall?'tall':''; card.innerHTML = html; card.scrollTop = 0; };
 function gauge(m,vis=true){ $('gauge').hidden = !vis; const from = shown, t0 = performance.now(), still = matchMedia('(prefers-reduced-motion:reduce)').matches; shown = m;
   const f = t => { const k = still?1:Math.min(1,(t-t0)/1700); $('depth').textContent = fmt(Math.round((from+(m-from)*(1-(1-k)**3))/10)*10); if (k<1 && shown===m) requestAnimationFrame(f); }; f(t0); }
@@ -29,11 +28,11 @@ function stats(){ const ds = Object.keys(hist).map(Number).sort((a,b) => a-b), s
 const ladder = () => `<ul class="tiers">${TIERS.slice(1).map(t => `<li style="--c:${t.c};--w:${t.p}%"><b>${t.n}</b><i></i><span>${fmt(t.p*10)} W</span></li>`).join('')}</ul>`;
 
 function home(){
-  Beat.run(false); Beat.tension(false); goto(0,false); heat(0);
+  Mic.stop(); Beat.run(false); Beat.tension(false); goto(0,false); heat(0);
   const s = stats(), n = dayNo(), done = hist[n], mid = g && !g.over && (g.day===n || !g.day);
   show(`<h1>Afters</h1><p>${s.n&&!done?`Your best set is <b>${fmt(s.best*10)} W</b>. Beat it today.`:'The daily house music Krillion. Seven prompts, 25 seconds each. The rarer your answer, the deeper you dive.'}</p>
   <div class="row"><button class="btn" id="go">${done?"See today's result":mid&&g.day||held()?'Resume daily set':'Play daily set'}</button><button class="btn alt" id="free">${mid&&!g.day?'Resume practice':'Practice, no limit'}</button></div><p class="small" id="cd"></p>
-  ${s.n?streakBox(s.k):''}<button id="crate" class="strip"><span><b>Your crate</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button><details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely get you moving. The rarer it is, the deeper you dive, and every dive adds watts to your score. Small spelling slips are fine. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so what you type is sent to them. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion. We also make <a href="https://dj7969.github.io/banger/">Banger</a>, where you guess the song.</p>`);
+  ${s.n?streakBox(s.k):''}<button id="crate" class="strip"><span><b>Your crate</b><small>${crateLine()}</small></span><i aria-hidden="true">›</i></button><details class="how" id="how"><summary>How to play</summary><p>You get 3 seconds to read each prompt, then 25 to answer it. One answer per prompt. Any correct answer scores, but the obvious ones barely get you moving. The rarer it is, the deeper you dive, and every dive adds watts to your score. Type it, or tap the mic and say it. If a name is misspelled by a letter or two, or three in a long one, we fix it in the box first, then you submit. If an answer isn't recognised the box clears and you can try again while the clock runs. Miss it and you score nothing.</p>${ladder()}<p class="small">Everyone gets the same daily set, one attempt a day, new at midnight. Each answer is checked live against Deezer and Wikipedia, so your answers are sent to them. If you use the mic, your browser turns your voice into text, and it may send the audio to Apple, Google or whoever makes it. The less popular it is there, the deeper it scores. The clock stops while we check.</p></details><p class="small foot">A fan-made tribute. Not affiliated with Krillion. We also make <a href="https://dj7969.github.io/banger/">Banger</a>, where you guess the song.</p>`);
   $('crate').onclick = collection; $('go').onclick = () => done ? results({...done,day:n}) : mid&&g.day ? resume() : start(n);
   $('free').onclick = () => mid&&!g.day ? resume() : start(0); countdown();
 }
@@ -62,27 +61,36 @@ function practice(){
   const now = daily(dayNo()), seen = load('seen',[]), set = randomSet([...now,...seen]), decks = ['A','T','X','C'].map(k => DECKS[k].map(q => q.id)), again = load('lost',[]).find(id => decks.some(d => d.includes(id)) && ![...now,...seen,...set].includes(id));
   if (again) { const d = decks.find(d => d.includes(again)), at = set.findIndex((id,i) => i>1 && d.includes(id)); set[at<0 ? 3 : at] = again; } save('seen',[...set,...seen].slice(0,14)); return {set, again};
 }
-function open(){ g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
+function open(){ if (!g.i) Beat.fresh(); g.t0 = Date.now(); g.next = false; save('cur',g); ask(); }
 function resume(){ warm(); g.next ? reveal() : ask(); }
 function ask(){
   const q = BYID[g.set[g.i]]; Beat.run(true); goto(pts(g.res)*10); heat(inRow(g.res));
   show(`<div class="top">${dots()}<span id="secs" class="read">3</span></div><h2>${esc(q.text)}</h2>${q.hint||g.again===q.id?`<p class="small">${g.again===q.id?'<b>Rematch.</b> ':''}${esc(q.hint||'You missed this one before')}</p>`:''}
-  <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Get ready"><button class="btn" id="send" disabled>Play</button></form>
+  <div class="bar" id="bar"><i></i></div><form id="f"><input id="ans" type="text" aria-label="Your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="80" placeholder="Get ready">${Speech ? MIC : ''}<button class="btn" id="send" disabled>Play</button></form>
   <p id="msg" class="small" role="status">Read the prompt</p><button id="pass" class="btn alt" style="min-height:44px;font-size:15px">Pass</button>`);
   $('ans').focus({preventScroll:true}); let begun = false, tense = false, busy = false;
   $('ans').onbeforeinput = e => { if (!begun) e.preventDefault(); };
   const loop = () => { const el = Date.now()-g.t0-READ, left = Math.max(0,TIME-Math.max(0,el));
     $('secs').textContent = el<0 ? Math.ceil(-el/1000) : Math.ceil(left/1000); $('bar').firstElementChild.style.transform = `scaleX(${left/TIME})`;
-    if (el>=0 && !begun) { begun = true; $('secs').className = ''; $('send').disabled = false; $('ans').placeholder = 'Your answer'; $('msg').textContent = ''; }
+    if (el>=0 && !begun) { begun = true; $('secs').className = ''; $('send').disabled = false; if ($('mic')) $('mic').disabled = false; $('ans').placeholder = 'Your answer'; $('msg').textContent = ''; }
     if (left<6000 && !tense) { tense = true; $('bar').classList.add('hot'); Beat.tension(true); }
-    if (!left) { const v = $('ans').value.trim(), r = v && el<TIME+1500 ? judge(q,v) : {}; return finish(r.ok && !g.res.some(x => x.t && x.a===label(r.ok)) ? r.ok : null, v, true); }
+    if (!left && !Mic.on) { const v = $('ans').value.trim(), r = v && el<TIME+1500 ? judge(q,fix(q.kind,v)||v) : {}; return finish(r.ok && !g.res.some(x => x.t && x.a===label(r.ok)) ? r.ok : null, v, true); }
     raf = requestAnimationFrame(loop); };
   loop();
   // Runs a lookup with the clock stopped. Null if the player left meanwhile.
-  const pause = async (text,job) => { busy = true; cancelAnimationFrame(raf); $('send').disabled = $('pass').disabled = true; $('ans').readOnly = true; $('msg').textContent = text;
+  const pause = async (text,job) => { busy = true; if ($('mic')) $('mic').disabled = true; cancelAnimationFrame(raf); $('send').disabled = $('pass').disabled = true; $('ans').readOnly = true; $('msg').textContent = text;
     const at = Date.now(), form = $('f'), out = await job(); if (!form.isConnected) return null;
-    g.t0 += Date.now()-at; save('cur',g); busy = false; $('send').disabled = $('pass').disabled = false; $('ans').readOnly = false; loop(); return out; };
-  $('f').onsubmit = async e => { e.preventDefault(); if (!begun || busy) return; const v = $('ans').value.trim(); if (!v) return; const r = judge(q,v), used = o => g.res.some(x => x.t && x.a===label(o)), again = o => { $('msg').textContent = `You already used ${o.name} in this set. Try another.`; $('ans').value = ''; $('ans').focus({preventScroll:true}); }; if (r.ok && used(r.ok)) return again(r.ok); if (r.ok) { const m = await pause('Measuring how deep that is…', () => measure(r.ok)); return m && finish({...r.ok, ...m, tier:levelOf(m.depth)},v); }
+    g.t0 += Date.now()-at; save('cur',g); busy = false; if ($('mic')) $('mic').disabled = false; $('send').disabled = $('pass').disabled = false; $('ans').readOnly = false; loop(); return out; };
+  // Spell check happens before an answer counts. Pause and it offers the right spelling; press Play and it fixes the box, then the next Play submits.
+  let timer, mine = ''; const box = $('ans'), offer = (html,word,tap) => { const m = $('msg'); m.innerHTML = `${html} <button type="button" class="word">${esc(word)}</button>`; const b = m.lastElementChild; b.onpointerdown = b.onmousedown = e => e.preventDefault(); b.onclick = () => { clearTimeout(timer); m.textContent = ''; tap(); }; };
+  box.oninput = () => { clearTimeout(timer); if ($('msg').querySelector('.word')) $('msg').textContent = ''; timer = setTimeout(() => { const v = box.value.trim(); if (!v || v===mine || busy || Mic.on || !box.isConnected) return; const f = fix(q.kind,v); if (f) offer('Did you mean',f,() => { box.value = f; }); },450); };
+  const spell = v => { clearTimeout(timer); const f = v!==mine && fix(q.kind,v); if (!f) return false; box.value = f; offer('Fixed. Tap Play.','Undo',() => { box.value = mine = v; }); return true; };
+  if ($('mic')) $('mic').onclick = () => {
+    const b = $('mic'); if (Mic.on) return Mic.stop(); if (!begun || busy) return; clearTimeout(timer); Beat.hush(true); box.blur(); box.value = ''; box.placeholder = 'Listening…'; $('msg').textContent = ''; b.classList.add('on'); b.setAttribute('aria-pressed','true'); const here = () => box.isConnected;
+    Mic.start({hear:t => { if (here()) box.value = t; }, fail:m => { if (here()) $('msg').textContent = m; }, done:() => { Beat.hush(false); b.classList.remove('on'); b.setAttribute('aria-pressed','false'); if (box.placeholder==='Listening…') box.placeholder = 'Your answer'; },
+      say:l => { if (!here()) return; l = l.map(t => t.replace(/^((um|uh|oh|maybe|i think|is it|it's|it is) )+/i,'')); const real = l.find(t => judge(q,t,true).ok), near = real ? null : l.map(t => fix(q.kind,t)).find(Boolean); box.value = real || near || l[0]; $('msg').textContent = 'Heard that. Tap Play to submit.'; }});
+  };
+  $('f').onsubmit = async e => { e.preventDefault(); if (!begun || busy) return; const v = $('ans').value.trim(); if (!v) return; Mic.stop(); if (spell(v)) return; const r = judge(q,v,v===mine), used = o => g.res.some(x => x.t && x.a===label(o)), again = o => { $('msg').textContent = `You already used ${o.name} in this set. Try another.`; $('ans').value = ''; $('ans').focus({preventScroll:true}); }; if (r.ok && used(r.ok)) return again(r.ok); if (r.ok) { const m = await pause('Measuring how deep that is…', () => measure(r.ok)); return m && finish({...r.ok, ...m, tier:levelOf(m.depth)},v); }
     let l = {}, unknown = r.misfit ? r.misfit.learned : !r.shelf; if (unknown) r.misfit = null;
     if (unknown) {
       l = await pause('Checking the music databases…', () => analyse(q,v)); if (!l) return; note(v);
@@ -93,10 +101,11 @@ function ask(){
     $('ans').value = ''; $('ans').focus({preventScroll:true}); $('f').classList.remove('shake'); void $('f').offsetWidth; $('f').classList.add('shake'); };
   $('pass').onclick = () => finish(null,'');
 }
+const MIC = '<button type="button" id="mic" aria-label="Say your answer" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>';
 function note(v){ g.miss = g.miss||[]; if (g.miss.length<10 && !g.miss.some(m => m.p===g.set[g.i] && m.a===v)) g.miss.push({p:g.set[g.i],a:v.replace(/\s+/g,' ')}); save('cur',g); }
 const REPO = 'https://github.com/dj7969/afters';
 const reportURL = m => `${REPO}/issues/new?title=${encodeURIComponent('Afters answers to check')}&body=${encodeURIComponent('Tap the green button to send these. A robot checks each one and replies here.\n\n'+m.map(x => `- ${x.p} | ${x.a}`).join('\n'))}`;
-function finish(o,typed,late){ cancelAnimationFrame(raf); Beat.tension(false);
+function finish(o,typed,late){ Mic.stop(); cancelAnimationFrame(raf); Beat.tension(false);
   g.res.push(o ? {t:o.tier,a:label(o),d:o.depth==null?BANK_DEPTH[o.tier]:o.depth,f:o.fact||'',n:crate[label(o)]?0:1} : {t:0,a:typed,late:!!late}); g.next = true;
   const id = g.set[g.i]; save('lost',[...(o ? [] : [id]),...load('lost',[]).filter(x => x!==id)].slice(0,40));
   const last = g.res[g.res.length-1]; if (last.t) { crate[last.a] = Math.max(last.t,crate[last.a]||0); save('crate',crate); }
@@ -146,7 +155,7 @@ setInterval(tick,1000); document.addEventListener('visibilitychange',tick);
 const nav = () => { $('home').textContent = $('ans')||$('nx') ? 'Exit' : 'Home'; };
 new MutationObserver(nav).observe(card,{childList:true});
 const sndUI = () => { $('snd').textContent = Beat.on?'Music on':'Music off'; $('snd').setAttribute('aria-pressed',Beat.on); };
-Beat.set(load('snd',true)); sndUI();
+Beat.start(dayNo()); Beat.set(load('snd',true)); sndUI();
 $('snd').onclick = () => { Beat.set(!Beat.on); save('snd',Beat.on); sndUI(); };
 $('home').onclick = home;
 addEventListener('resize',() => { fit(); });
